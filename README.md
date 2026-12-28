@@ -10,6 +10,7 @@ Synthesized from:
 5. **tfriedel (`tfriedel/qwen3.6-rtx3090-lab`):** 32 workstation benchmarks across 4x NVIDIA RTX 3090 (24GB GDDR6X, SM86 Ampere) serving Gemma-4-26B-A4B, DiffusionGemma-26B-A4B text diffusion, and Qwen3.8-27B, discovering domain crossover inversion, context acceptance cliffs at 17K tokens, and MTP draft depth scaling limits.
 6. **SSHdotCodes (`SSHdotCodes/qwen-3.8-flash-next-pro6000`):** SGLang 0.5.21 kern2 benchmarks on NVIDIA RTX PRO 6000 Blackwell (SM120, 96GB) serving Qwen3.8-Flash-Next-NVFP4 with persistent W4A16 MoE and paired GDN replay, measuring 303.8 tok/s single-stream and 410.0 tok/s at c2 concurrency under a 786K FP8 KV pool.
 7. **Varad More (`varad-more/inference-engine-benchmark-system`):** Systematic benchmark on AWS g5.2xlarge (NVIDIA A10G 24GB GDDR6) measuring vLLM and SGLang baseline serving against N-gram and Eagle3 speculative decoding across concurrency ramp levels (`c=1` to `64`), Goodput@SLO, and single-request latency on Llama 3.1 8B, Qwen3 8B, and Gemma 4 E4B.
+8. **Knihalani (`Knihalani/quantumInfer`):** Rigorous target-measured benchmark on an 8x NVIDIA B300 SXM6 AC Modal cluster serving `zai-org/GLM-5.3` (FP8 MoE, TP=8), comparing vLLM 0.34.0 native MTP linear chain verification against custom CUDA-graph speculative tree verification (D=3/C=32 suffix chains and D=4/C=8/W=3 truncated vocab trees).
 
 ---
 
@@ -57,7 +58,14 @@ Synthesized from:
   - SGLang N-gram delivers **73.1 tok/s** (0.72x of 102.1 tok/s baseline), collapsing to **0.16x at c64** (256 vs 1,564 tok/s).
 - **Goodput@SLO Divergence:** Under strict production latency compliance (TTFT <= 100ms, TPOT <= 35ms), SGLang baseline achieves **0.2084 req/s (35.5% pass rate)** vs vLLM baseline **0.0660 req/s (14.5% pass rate)**—a 3.16x advantage for SGLang's RadixAttention scheduler under memory-constrained serving.
 
-### 8. Losslessness & Batch Invariance
+### 8. Blackwell Cluster Verification Tax & Kernel Efficiency (8x B300 SXM6 AC)
+- **Acceptance is Solved, Verification Latency Dominates:** On `zai-org/GLM-5.3` (FP8 MoE, TP=8) hosted on 8x NVIDIA B300 SXM6 AC:
+  - Direct unspeculative target baseline generates **53.9 tok/s** on code (pass latency 18.55ms) and **53.7 tok/s** on chat.
+  - Custom speculative tree verification (`quantumInfer` D=3 MTP + C=32 whole-context suffix) achieves higher token acceptance than vLLM (**5.20 vs 5.10 tokens/pass** on code, and **3.70 vs 3.47 tokens/pass** on chat for D=4/C=8/W=3).
+  - However, custom tree verification incurs a 3.2x–3.6x pass latency penalty (**31.7ms–35.1ms vs 9.71ms** in vLLM 0.34 native MTP). Consequently, vLLM linear MTP delivers **525.5 tok/s** on code (9.75x speedup over unspeculative baseline) compared to **148.3 tok/s** for custom tree verification (0.28x of vLLM).
+  - **Rule:** At frontier GPU cluster scale, token acceptance rate is no longer the bottleneck. Optimized fused kernels, collective communication latency, and linear verification pipeline efficiency dominate aggregate decode throughput.
+
+### 9. Losslessness & Batch Invariance
 - Setting `VLLM_BATCH_INVARIANT=1` eliminates 100% of speculative token splits: **1,034 / 1,034** exact token matches on Spider at both `c8` (1.56x speedup) and `c128` (1.03x speedup).
 
 ---

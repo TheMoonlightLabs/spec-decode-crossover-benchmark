@@ -9,3 +9,5 @@ DGX-Spark-SM121,Qwen3.8-27B-FP8,Edit-Heavy,DSpark,7,46.8,5.94,208.7,4.22,-,-,-,-
 DGX-Spark-SM121,Qwen3.8-27B-FP8,Edit-Heavy,DSpark,14,58.5,7.42,119.7,2.42,-,-,-,-,5
 RTX-4060-Laptop,Qwen2.5-1.5B,Fixed-100,ngram,3,-,-,-,-,-,-,445.0,0.61,4
 RTX-4060-Laptop,Qwen2.5-1.5B,Fixed-100,draft_0.5B,3,-,-,-,-,-,-,261.0,0.36,1
+RTX-5090-SM120,Qwen3.8-27B-NVFP4,Chunked-Prefill-16K,MTP,4,-,-,-,-,-,-,86.4,0.05,chunked_boundary_8k
+RTX-5090-SM120,Qwen3.8-27B-GGUF,Multistream-8K,MTP,3,103.0,1.00,222.0,2.16,-,-,230.0,2.23,knee_p8

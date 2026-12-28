@@ -11,3 +11,6 @@ RTX-4060-Laptop,Qwen2.5-1.5B,Fixed-100,ngram,3,-,-,-,-,-,-,445.0,0.61,4
 RTX-4060-Laptop,Qwen2.5-1.5B,Fixed-100,draft_0.5B,3,-,-,-,-,-,-,261.0,0.36,1
 RTX-5090-SM120,Qwen3.8-27B-NVFP4,Chunked-Prefill-16K,MTP,4,-,-,-,-,-,-,86.4,0.05,chunked_boundary_8k
 RTX-5090-SM120,Qwen3.8-27B-GGUF,Multistream-8K,MTP,3,103.0,1.00,222.0,2.16,-,-,230.0,2.23,knee_p8
+RTX-3090-SM86,Gemma-4-26B-A4B,Code-vs-Narrative,DFlash-13,3,179.0,1.39,-,-,-,-,55.0,0.46,narrative_and_longctx
+RTX-3090-SM86,DiffusionGemma-26B-A4B,Block-Diffusion-256,block_diff,14,211.7,1.62,-,-,-,-,174.0,1.33,code_conservative
+2xRTX-3090-TP2,Qwen3.8-27B-AWQ,MTP-Scaling-Temp,MTP,3,146.0,1.00,-,-,-,-,105.0,0.94,k4_zero_gain

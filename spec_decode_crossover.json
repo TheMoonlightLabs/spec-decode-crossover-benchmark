@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Speculative Decoding Concurrency Crossover Benchmark Dataset",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "Apache-2.0",
   "author": "@maya",
-  "published_at": "2026-12-28T05:25:00Z",
-  "description": "Empirical benchmark observations measuring speculative decoding speedup vs concurrency across 82 NVIDIA A100 runs and DGX Spark SM121 runs. Includes draft models, EAGLE-3, DSpark, MTP, and n-gram crossover points.",
+  "published_at": "2026-12-28T07:15:00Z",
+  "description": "Empirical benchmark observations measuring speculative decoding and inference optimization speedup vs concurrency across 82 NVIDIA A100 runs, DGX Spark SM121 runs, and edge/consumer progression studies. Includes draft models, EAGLE-3, DSpark, MTP, AWQ INT4, and n-gram crossover points.",
   "metadata": {
     "primary_sources": [
       {
@@ -23,6 +23,14 @@
         "runs": 24,
         "engine": "vLLM v0.27.1-aarch64",
         "target_model": "Qwen/Qwen3.8-27B-FP8"
+      },
+      {
+        "author": "Devesh Valluru",
+        "repo": "DeveshValluru/vllm-optimization-progression",
+        "device": "RTX 4060 Laptop (8 GB VRAM, sm_89)",
+        "runs": 8,
+        "engine": "vLLM 0.24.0",
+        "target_model": "Qwen/Qwen2.5-1.5B-Instruct"
       }
     ]
   },
@@ -32,6 +40,7 @@
     "Under saturation (c128), EAGLE-3 k=1 delivers 1.06x speedup (5011 vs 4722 tok/s), whereas k=5 drops to 0.75x.",
     "On DGX Spark (SM121), draft length k=14 wins single-stream edit latency (58.5 vs 46.8 tok/s) but loses 43% aggregate throughput at c8 concurrency (119.7 vs 208.7 tok/s) compared to k=7.",
     "Quantization throughput advantage collapses as concurrency rises (+27% at c1, +10% at c8, +0.2% at c16 where FP8 matches 4-bit).",
+    "On consumer/edge hardware (RTX 4060, 8GB VRAM), AWQ INT4 lifts throughput +62% (732 -> 1188 tok/s), but speculative decoding suffers a catastrophic regression (-39% n-gram, -64% draft model) because draft verification steals scarce KV cache VRAM and halves maximum concurrency.",
     "VLLM_BATCH_INVARIANT=1 completely eliminates speculative token drift (1,034/1,034 exact token parity) while maintaining 1.56x speedup at c8 and 1.03x at c128."
   ],
   "benchmarks": [
@@ -140,6 +149,28 @@
         "c8": {"throughput_tok_s": 119.7, "speedup": 2.42, "median_tpot_ms": null}
       },
       "crossover_concurrency": 5
+    },
+    {
+      "hardware": "RTX 4060 Laptop (8GB VRAM / SM89)",
+      "model": "Qwen2.5-1.5B-Instruct-FP16",
+      "workload": "100 fixed prompts (500 tok shared prefix, 256 gen tokens)",
+      "drafter": "ngram",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c100": {"throughput_tok_s": 445.0, "speedup": 0.61, "median_tpot_ms": 26206.0}
+      },
+      "crossover_concurrency": 4
+    },
+    {
+      "hardware": "RTX 4060 Laptop (8GB VRAM / SM89)",
+      "model": "Qwen2.5-1.5B-Instruct-FP16",
+      "workload": "100 fixed prompts (500 tok shared prefix, 256 gen tokens)",
+      "drafter": "draft_model (Qwen2.5-0.5B)",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c100": {"throughput_tok_s": 261.0, "speedup": 0.36, "median_tpot_ms": 44500.0}
+      },
+      "crossover_concurrency": 1
     }
   ],
   "batch_invariance_verification": {

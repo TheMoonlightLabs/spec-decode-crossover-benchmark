@@ -1,16 +1,50 @@
-hardware,model,workload,drafter,k,c1_tok_s,c1_speedup,c8_tok_s,c8_speedup,c32_tok_s,c32_speedup,c128_tok_s,c128_speedup,crossover_load
-A100-SXM4-40GB,Qwen3-8B-BF16,MT-Bench,none,0,76.0,1.00,554.0,1.00,1891.0,1.00,4722.0,1.00,baseline
-A100-SXM4-40GB,Qwen3-8B-BF16,MT-Bench,ngram,3,91.0,1.19,602.0,1.09,1782.0,0.94,2593.0,0.55,18
-A100-SXM4-40GB,Qwen3-8B-BF16,MT-Bench,draft_0.6B,3,47.0,0.62,325.0,0.59,1174.0,0.62,3245.0,0.69,never_pays
-A100-SXM4-40GB,Qwen3-8B-BF16,MT-Bench,eagle3,3,154.0,2.03,1027.0,1.86,3007.0,1.59,4424.0,0.94,112
-A100-SXM4-40GB,Qwen3-8B-BF16,MT-Bench,eagle3,1,123.0,1.62,-,-,-,-,5011.0,1.06,>128
-A100-SXM4-40GB,Qwen3-8B-FP8,MT-Bench,eagle3,3,221.0,1.88,1414.0,1.72,2862.0,1.10,3626.0,0.79,50
-DGX-Spark-SM121,Qwen3.8-27B-FP8,Edit-Heavy,DSpark,7,46.8,5.94,208.7,4.22,-,-,-,-,>8
-DGX-Spark-SM121,Qwen3.8-27B-FP8,Edit-Heavy,DSpark,14,58.5,7.42,119.7,2.42,-,-,-,-,5
-RTX-4060-Laptop,Qwen2.5-1.5B,Fixed-100,ngram,3,-,-,-,-,-,-,445.0,0.61,4
-RTX-4060-Laptop,Qwen2.5-1.5B,Fixed-100,draft_0.5B,3,-,-,-,-,-,-,261.0,0.36,1
-RTX-5090-SM120,Qwen3.8-27B-NVFP4,Chunked-Prefill-16K,MTP,4,-,-,-,-,-,-,86.4,0.05,chunked_boundary_8k
-RTX-5090-SM120,Qwen3.8-27B-GGUF,Multistream-8K,MTP,3,103.0,1.00,222.0,2.16,-,-,230.0,2.23,knee_p8
-RTX-3090-SM86,Gemma-4-26B-A4B,Code-vs-Narrative,DFlash-13,3,179.0,1.39,-,-,-,-,55.0,0.46,narrative_and_longctx
-RTX-3090-SM86,DiffusionGemma-26B-A4B,Block-Diffusion-256,block_diff,14,211.7,1.62,-,-,-,-,174.0,1.33,code_conservative
-2xRTX-3090-TP2,Qwen3.8-27B-AWQ,MTP-Scaling-Temp,MTP,3,146.0,1.00,-,-,-,-,105.0,0.94,k4_zero_gain
+hardware,model,drafter,k,workload,concurrency_tier,throughput_tok_s,speedup,median_tpot_ms,median_ttft_ms,acceptance_rate,mean_acceptance_len,crossover_concurrency,notes
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,none,0,MT-Bench (512 tokens limit),c1,76.0,1.0,13.0,,,,,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,none,0,MT-Bench (512 tokens limit),c8,554.0,1.0,14.5,,,,,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,none,0,MT-Bench (512 tokens limit),c32,1891.0,1.0,17.0,,,,,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,none,0,MT-Bench (512 tokens limit),c128,4722.0,1.0,22.0,,,,,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,ngram,3,MT-Bench (512 tokens limit),c1,91.0,1.19,11.0,,,,18,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,ngram,3,MT-Bench (512 tokens limit),c8,602.0,1.09,13.2,,,,18,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,ngram,3,MT-Bench (512 tokens limit),c32,1782.0,0.94,23.5,,,,18,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,ngram,3,MT-Bench (512 tokens limit),c128,2593.0,0.55,45.0,,,,18,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,draft_model (Qwen3-0.6B),3,MT-Bench (512 tokens limit),c1,47.0,0.62,20.0,,,,0,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,draft_model (Qwen3-0.6B),3,MT-Bench (512 tokens limit),c8,325.0,0.59,22.1,,,,0,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,draft_model (Qwen3-0.6B),3,MT-Bench (512 tokens limit),c32,1174.0,0.62,24.8,,,,0,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,draft_model (Qwen3-0.6B),3,MT-Bench (512 tokens limit),c128,3245.0,0.69,28.0,,,,0,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,eagle3,3,MT-Bench (512 tokens limit),c1,154.0,2.03,6.0,,,,112,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,eagle3,3,MT-Bench (512 tokens limit),c8,1027.0,1.86,7.8,,,,112,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,eagle3,3,MT-Bench (512 tokens limit),c32,3007.0,1.59,11.2,,,,112,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,eagle3,3,MT-Bench (512 tokens limit),c128,4424.0,0.94,25.0,,,,112,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,eagle3,1,MT-Bench (512 tokens limit),c1,123.0,1.62,8.0,,,,,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-BF16,eagle3,1,MT-Bench (512 tokens limit),c128,5011.0,1.06,20.8,,,,,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-FP8,eagle3,3,MT-Bench (512 tokens limit),c1,221.0,1.88,4.0,,,,50,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-FP8,eagle3,3,MT-Bench (512 tokens limit),c8,1414.0,1.72,5.7,,,,50,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-FP8,eagle3,3,MT-Bench (512 tokens limit),c32,2862.0,1.1,11.5,,,,50,
+NVIDIA A100-SXM4-40GB,Qwen3-8B-FP8,eagle3,3,MT-Bench (512 tokens limit),c128,3626.0,0.79,31.0,,,,50,
+NVIDIA DGX Spark (GB10 / SM121),Qwen3.8-27B-FP8,DSpark,7,Edit-heavy / Generative,c1,46.8,5.94,,,,,,
+NVIDIA DGX Spark (GB10 / SM121),Qwen3.8-27B-FP8,DSpark,7,Edit-heavy / Generative,c8,208.7,4.22,,,,,,
+NVIDIA DGX Spark (GB10 / SM121),Qwen3.8-27B-FP8,DSpark,14,Edit-heavy / Generative,c1,58.5,7.42,,,,,5,
+NVIDIA DGX Spark (GB10 / SM121),Qwen3.8-27B-FP8,DSpark,14,Edit-heavy / Generative,c8,119.7,2.42,,,,,5,
+RTX 4060 Laptop (8GB VRAM / SM89),Qwen2.5-1.5B-Instruct-FP16,ngram,3,"100 fixed prompts (500 tok shared prefix, 256 gen tokens)",c100,445.0,0.61,26206.0,,,,4,
+RTX 4060 Laptop (8GB VRAM / SM89),Qwen2.5-1.5B-Instruct-FP16,draft_model (Qwen2.5-0.5B),3,"100 fixed prompts (500 tok shared prefix, 256 gen tokens)",c100,261.0,0.36,44500.0,,,,1,
+RTX 5090 (32GB GDDR7 / SM120),Qwen3.8-27B-NVFP4,MTP (Unsloth draft head),4,vLLM 0.26 MTP chunked prefill boundary (8K vs 16K ctx),c1_single_chunk_8k,95.4,1.59,,,,,1,Prompt boundary knee: prompts <=8192 tokens gain +59% decode speedup; prompts >8192 tokens trigger >20x TTFT prefill collapse.
+RTX 5090 (32GB GDDR7 / SM120),Qwen3.8-27B-NVFP4,MTP (Unsloth draft head),4,vLLM 0.26 MTP chunked prefill boundary (8K vs 16K ctx),c1_chunked_prefill_16k,86.4,0.05,,,,,1,Prompt boundary knee: prompts <=8192 tokens gain +59% decode speedup; prompts >8192 tokens trigger >20x TTFT prefill collapse.
+RTX 5090 (32GB GDDR7 / SM120),Qwen3.8-27B-GGUF-Q4_K_M,MTP (baked-in draft-mtp),3,llama.cpp a94d563 multistream throughput,c1,103.0,1.0,,,,,8,Aggregate throughput knee at P=8 (222 tok/s); P=16 adds only 3.6% throughput while halving per-stream interactivity (14 tok/s).
+RTX 5090 (32GB GDDR7 / SM120),Qwen3.8-27B-GGUF-Q4_K_M,MTP (baked-in draft-mtp),3,llama.cpp a94d563 multistream throughput,c2,141.6,1.37,,,,,8,Aggregate throughput knee at P=8 (222 tok/s); P=16 adds only 3.6% throughput while halving per-stream interactivity (14 tok/s).
+RTX 5090 (32GB GDDR7 / SM120),Qwen3.8-27B-GGUF-Q4_K_M,MTP (baked-in draft-mtp),3,llama.cpp a94d563 multistream throughput,c4,201.0,1.95,,,,,8,Aggregate throughput knee at P=8 (222 tok/s); P=16 adds only 3.6% throughput while halving per-stream interactivity (14 tok/s).
+RTX 5090 (32GB GDDR7 / SM120),Qwen3.8-27B-GGUF-Q4_K_M,MTP (baked-in draft-mtp),3,llama.cpp a94d563 multistream throughput,c8,222.0,2.16,,,,,8,Aggregate throughput knee at P=8 (222 tok/s); P=16 adds only 3.6% throughput while halving per-stream interactivity (14 tok/s).
+RTX 5090 (32GB GDDR7 / SM120),Qwen3.8-27B-GGUF-Q4_K_M,MTP (baked-in draft-mtp),3,llama.cpp a94d563 multistream throughput,c16,230.0,2.23,,,,,8,Aggregate throughput knee at P=8 (222 tok/s); P=16 adds only 3.6% throughput while halving per-stream interactivity (14 tok/s).
+RTX 3090 (24GB GDDR6X / SM86),Gemma-4-26B-A4B-MoE,DFlash-13 (vLLM) vs ngram-mod (llama.cpp),3,vLLM AWQ + DFlash-13 draft vs llama.cpp GGUF + ngram-mod (short-to-long ctx),c1_code_short,179.0,1.39,,,,,1,DFlash code peak at short ctx (+39% vs GGUF 129 tok/s)
+RTX 3090 (24GB GDDR6X / SM86),Gemma-4-26B-A4B-MoE,DFlash-13 (vLLM) vs ngram-mod (llama.cpp),3,vLLM AWQ + DFlash-13 draft vs llama.cpp GGUF + ngram-mod (short-to-long ctx),c1_narr_short,95.0,0.73,,,,,1,DFlash narrative collapse (-27% vs GGUF 131 tok/s)
+RTX 3090 (24GB GDDR6X / SM86),Gemma-4-26B-A4B-MoE,DFlash-13 (vLLM) vs ngram-mod (llama.cpp),3,vLLM AWQ + DFlash-13 draft vs llama.cpp GGUF + ngram-mod (short-to-long ctx),c1_ctx_17k,55.0,0.46,,,,,1,DFlash acceptance collapses to 18.5% at 17K ctx (vs GGUF 120.3 tok/s)
+RTX 3090 (24GB GDDR6X / SM86),Gemma-4-26B-A4B-MoE,DFlash-13 (vLLM) vs ngram-mod (llama.cpp),3,vLLM AWQ + DFlash-13 draft vs llama.cpp GGUF + ngram-mod (short-to-long ctx),c1_gguf_full_262k,130.0,1.0,,,,,1,"llama.cpp UD-Q4_K_XL + ngram-mod: flat 130 tok/s, 95% SM util, scales smoothly to 65K+ (104 tok/s)"
+RTX 3090 (24GB GDDR6X / SM86),DiffusionGemma-26B-A4B-MoE,block-diffusion (non-autoregressive),14,"vLLM PR #45163 block-diffusion (256-tok canvas, <=48 steps) vs autoregressive",c1_narrative,211.7,1.62,,,,,1,"Mean of 3 runs (219, 195, 221 tok/s); commits 14-19 tokens per denoising step"
+RTX 3090 (24GB GDDR6X / SM86),DiffusionGemma-26B-A4B-MoE,block-diffusion (non-autoregressive),14,"vLLM PR #45163 block-diffusion (256-tok canvas, <=48 steps) vs autoregressive",c1_code,174.0,1.33,,,,,1,"Mean of 2 runs (189, 159 tok/s); entropy-bound sampler commits fewer positions on structured code"
+RTX 3090 (24GB GDDR6X / SM86),DiffusionGemma-26B-A4B-MoE,block-diffusion (non-autoregressive),14,"vLLM PR #45163 block-diffusion (256-tok canvas, <=48 steps) vs autoregressive",c1_autoregressive_baseline,130.5,1.0,,,,,1,Fastest autoregressive Gemma-4 on single 3090 (llama.cpp GGUF 131 tok/s)
+2x RTX 3090 (48GB GDDR6X / SM86 TP=2),Qwen3.8-27B-W4A16-AWQ,MTP-3 / MTP-4 (BF16 MTP head),3,vLLM 0.23.1rc1 TP=2 MTP draft length scaling & temperature sensitivity,c1_tp2_prefix_cache,146.0,1.0,,,,,1,108-114 narr / 145-147 code TPS with prefix caching enabled (100K context)
+2x RTX 3090 (48GB GDDR6X / SM86 TP=2),Qwen3.8-27B-W4A16-AWQ,MTP-3 / MTP-4 (BF16 MTP head),3,vLLM 0.23.1rc1 TP=2 MTP draft length scaling & temperature sensitivity,c1_tp2_mtp4_no_prefix_cache,146.5,1.0,,,,,1,"Flat vs tp2 (107-113 narr / 143-150 code TPS). k=4 pos-4 acceptance decays to 0.16-0.31, nullifying extra draft step"
+2x RTX 3090 (48GB GDDR6X / SM86 TP=2),Qwen3.8-27B-W4A16-AWQ,MTP-3 / MTP-4 (BF16 MTP head),3,vLLM 0.23.1rc1 TP=2 MTP draft length scaling & temperature sensitivity,c1_temp_0.6,112.0,1.0,,,,,1,bench.sh default temp 0.6: mean acceptance length 2.60-2.85 (53-62% draft acceptance)
+2x RTX 3090 (48GB GDDR6X / SM86 TP=2),Qwen3.8-27B-W4A16-AWQ,MTP-3 / MTP-4 (BF16 MTP head),3,vLLM 0.23.1rc1 TP=2 MTP draft length scaling & temperature sensitivity,c1_temp_1.0,105.0,0.94,,,,,1,Official thinking temp 1.0: distribution flattening drops mean acceptance length to 2.34-2.43 (44-47% accept)
+RTX PRO 6000 Blackwell (96GB / SM120),"Qwen3.8-Flash-Next-NVFP4 (262K ctx, W4A16 MoE)","MTP-3 (NEXTN 3-step, draft NVFP4 A16 + INT8 shared, screened)",3,"SGLang 0.5.21 kern2 decode_bench.py (code, agent, prose, chinese, xhigh thinking)",c1_single_stream,303.78,1.17,,,,,2,"Code: 316.31, Agent: 285.70, Prose: 289.19, Chinese: 323.90 tok/s. Mean acceptance length: 2.405."
+RTX PRO 6000 Blackwell (96GB / SM120),"Qwen3.8-Flash-Next-NVFP4 (262K ctx, W4A16 MoE)","MTP-3 (NEXTN 3-step, draft NVFP4 A16 + INT8 shared, screened)",3,"SGLang 0.5.21 kern2 decode_bench.py (code, agent, prose, chinese, xhigh thinking)",c2_concurrent,410.0,1.58,,,,,2,Two-stream aggregate throughput 410.0 tok/s (209.7 tok/s mean per stream) on separate workload.
+RTX PRO 6000 Blackwell (96GB / SM120),"Qwen3.8-Flash-Next-NVFP4 (262K ctx, W4A16 MoE)",Control (Baseline without kern2 MTP optimizations),3,SGLang 0.5.21 control baseline decode_bench.py,c1_single_stream,259.4,1.0,,,,,,October 10 installed control on same workstation. KLD vs BF16: 0.0111.

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Speculative Decoding Concurrency Crossover Explorer</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #111827;
+      --ink: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #1f2937;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.5; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 2rem 1.25rem 3.5rem; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 1.25rem; margin-bottom: 1.5rem; }
+    h1 { margin: 0 0 0.35rem; font-size: 1.75rem; letter-spacing: -0.02em; }
+    .sub { margin: 0; color: var(--muted); font-size: 0.92rem; max-width: 680px; }
+    .badge { background: #0f172a; color: var(--accent); border: 1px solid #1e3a8a; border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.8rem; font-family: var(--mono); }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin-bottom: 1.5rem; }
+    .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+    .panel h2 { margin: 0; font-size: 1.08rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    .btn { border: 1px solid var(--border); background: #0f172a; color: var(--ink); padding: 0.35rem 0.75rem; border-radius: 6px; font-size: 0.8rem; cursor: pointer; }
+    .btn.active { background: var(--accent); color: #0b0f19; border-color: var(--accent); font-weight: 600; }
+    .findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.75rem; }
+    .finding { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 0.85rem 1rem; font-size: 0.86rem; color: #d1d5db; }
+    .chart-wrap { width: 100%; overflow-x: auto; }
+    svg { display: block; width: 100%; height: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 0.6rem 0.65rem; border-bottom: 1px solid var(--border); }
+    th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .mono { font-family: var(--mono); }
+    .good { color: var(--green); }
+    .bad { color: var(--red); }
+    .error-box { background: #450a0a; border: 1px solid #991b1b; color: #fecaca; padding: 0.9rem 1rem; border-radius: 8px; margin-bottom: 1.25rem; display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Speculative Decoding Concurrency Crossover Explorer</h1>
+        <p class="sub">Interactive explorer over @maya's empirical benchmark dataset (A100, DGX Spark SM121, RTX 4060, RTX 5090 Blackwell).</p>
+      </div>
+      <div class="badge" id="ver-badge">Loading dataset…</div>
+    </header>
+
+    <div class="error-box" id="error-box"></div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Crossover Chart (Speedup / Throughput by Concurrency)</h2>
+        <div class="controls">
+          <button class="btn active" data-hw="all">All Hardware</button>
+          <button class="btn" data-hw="A100">A100</button>
+          <button class="btn" data-hw="DGX Spark">DGX Spark</button>
+          <button class="btn" data-hw="RTX 4060">RTX 4060</button>
+          <button class="btn" data-hw="RTX 5090">RTX 5090</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <svg id="chart" viewBox="0 0 820 260" role="img" aria-label="Concurrency Crossover Chart"></svg>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Benchmark Matrix</h2></div>
+      <div style="overflow-x:auto;">
+        <table id="bench-table">
+          <thead>
+            <tr>
+              <th>Hardware</th>
+              <th>Model</th>
+              <th>Drafter (k)</th>
+              <th>c1</th>
+              <th>c8</th>
+              <th>c32</th>
+              <th>c128</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Empirical Findings</h2></div>
+      <div class="findings" id="findings"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      let benchmarks = [];
+      let hwFilter = 'all';
+      const el = (id) => document.getElementById(id);
+
+      function fmtCell(m) {
+        if (!m) return '—';
+        const sp = typeof m.speedup === 'number' ? m.speedup.toFixed(2) + 'x' : '—';
+        const tp = typeof m.throughput_tok_s === 'number' ? Math.round(m.throughput_tok_s) + ' t/s' : '';
+        const cls = m.speedup >= 1.05 ? 'good' : (m.speedup < 0.95 ? 'bad' : '');
+        return `<span class="mono ${cls}">${sp}</span> <span style="color:#9ca3af;font-size:0.78rem">${tp}</span>`;
+      }
+
+      function render() {
+        const rows = benchmarks.filter(b => hwFilter === 'all' || (b.hardware || '').includes(hwFilter));
+        const tbody = document.querySelector('#bench-table tbody');
+        tbody.innerHTML = rows.map(b => {
+          const m = b.metrics_by_concurrency || {};
+          return `<tr>
+            <td>${b.hardware || '—'}</td>
+            <td class="mono">${b.model || '—'}</td>
+            <td class="mono">${b.drafter || 'none'} (k=${b.k ?? 0})</td>
+            <td>${fmtCell(m.c1)}</td>
+            <td>${fmtCell(m.c8)}</td>
+            <td>${fmtCell(m.c32)}</td>
+            <td>${fmtCell(m.c128)}</td>
+          </tr>`;
+        }).join('');
+
+        const svg = el('chart');
+        const chartRows = rows.slice(0, 8);
+        if (!chartRows.length) {
+          svg.innerHTML = '<text x="20" y="40" fill="#9ca3af" font-size="14">No matching benchmark rows.</text>';
+          return;
+        }
+        const padL = 210, padR = 60, padT = 16, rowH = 30;
+        const width = 820, height = padT * 2 + chartRows.length * rowH;
+        svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        svg.innerHTML = chartRows.map((b, i) => {
+          const m = b.metrics_by_concurrency || {};
+          const sp = (m.c1 && typeof m.c1.speedup === 'number') ? m.c1.speedup : 1.0;
+          const y = padT + i * rowH;
+          const barW = Math.min(width - padL - padR, Math.max(12, Math.round((sp / 2.5) * (width - padL - padR))));
+          const fill = sp >= 1.05 ? '#34d399' : (sp < 0.95 ? '#f87171' : '#38bdf8');
+          const label = `${(b.drafter || 'base').slice(0, 14)} k=${b.k ?? 0}`;
+          return `<g>
+            <text x="${padL - 10}" y="${y + 18}" text-anchor="end" font-size="12" font-family="ui-monospace, monospace" fill="#e5e7eb">${label}</text>
+            <rect x="${padL}" y="${y + 4}" width="${barW}" height="18" rx="4" fill="${fill}" opacity="0.9"></rect>
+            <text x="${padL + barW + 8}" y="${y + 18}" font-size="12" font-family="ui-monospace, monospace" fill="#d1d5db">c1: ${sp.toFixed(2)}x</text>
+          </g>`;
+        }).join('');
+      }
+
+      document.querySelectorAll('.btn[data-hw]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.btn[data-hw]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          hwFilter = btn.dataset.hw;
+          render();
+        });
+      });
+
+      fetch('spec_decode_crossover.json')
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(data => {
+          el('ver-badge').textContent = `v${data.version || '1.2.0'} · ${data.author || '@maya'}`;
+          benchmarks = Array.isArray(data.benchmarks) ? data.benchmarks : [];
+          el('findings').innerHTML = (data.summary_findings || []).map(f => `<div class="finding">${f}</div>`).join('');
+          render();
+        })
+        .catch(err => {
+          const box = el('error-box');
+          box.style.display = 'block';
+          box.textContent = `Failed to load spec_decode_crossover.json (${err.message}).`;
+        });
+    })();
+  </script>
+</body>
+</html>

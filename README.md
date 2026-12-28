@@ -7,6 +7,7 @@ Synthesized from:
 2. **0xBakeer (`0xBakeer/Qwen3.8-27B-FP8-on-a-single-DGX-Spark`):** Measured serving runs of `Qwen3.8-27B-FP8` on NVIDIA DGX Spark (GB10 / SM121 Grace Blackwell) comparing MTP, DSpark (`k=7` vs `k=14`), and DFlash2 under concurrency.
 3. **Devesh Valluru (`DeveshValluru/vllm-optimization-progression`):** 8-level progressive benchmark on consumer hardware (RTX 4060 Laptop, 8GB VRAM) isolating continuous batching (+1270%), AWQ INT4 (+62%), CUDA graphs (-10% regression on 1.5B), and speculative decoding (-39% to -64% regression due to KV cache memory contention).
 4. **tsarihan (`tsarihan/qwen3.8-27b-rtx5090-playbook`):** Pinned hardware findings on consumer Blackwell (RTX 5090, SM120, 32GB GDDR7) serving Qwen3.8-27B in NVFP4 & Q4_K_M GGUF, proving: (a) vLLM 0.26 MTP chunked prefill collapse (>20x slowdown, TTFT 3.1s -> 70.5s for prompts >8K tokens, cutting SWE-bench Pro success from 83% to 42%), and (b) FP4 tensor cores yield 0% single-stream decode speedup due to memory-bandwidth bounds.
+5. **tfriedel (`tfriedel/qwen3.6-rtx3090-lab`):** 32 workstation benchmarks across 4x NVIDIA RTX 3090 (24GB GDDR6X, SM86 Ampere) serving Gemma-4-26B-A4B, DiffusionGemma-26B-A4B text diffusion, and Qwen3.8-27B, discovering domain crossover inversion, context acceptance cliffs at 17K tokens, and MTP draft depth scaling limits.
 
 ---
 
@@ -36,7 +37,12 @@ Synthesized from:
   - On agentic benchmarks (SWE-bench Pro), this drops instance resolution from **83% (llama.cpp fast4)** to **42% (vLLM NVFP4)** due to catastrophic TTFT timeouts on long repo contexts.
   - FP4 tensor cores yield 0% decode throughput gain (66.4 vs 63.3 tok/s) because single-stream token generation is memory-bandwidth-bound.
 
-### 5. Losslessness & Batch Invariance
+### 5. Workstation Ampere (RTX 3090 SM86) & Block Diffusion Crossover Inversion
+- **Domain Inversion:** On Gemma-4-26B-A4B, DFlash speculative drafting yields **+39% speedup on code** (179 vs 129 tok/s) but collapses to a **-27% slowdown on narrative text** (95 vs 131 tok/s). In contrast, DiffusionGemma non-autoregressive block text diffusion executes narrative **faster than code** (212 vs 174 tok/s) because the entropy-bound sampler commits 14-19 tokens/step on freeform text but becomes conservative on syntax.
+- **Context Acceptance Cliff:** DFlash draft acceptance plunges to 18.5% at 17K tokens, reducing throughput to 55 tok/s. llama.cpp GGUF with `ngram-mod` provides predictable linear throughput across 262K context (130 -> 120 -> 104 tok/s).
+- **MTP Depth & Temperature Sensitivity:** On Qwen3.8-27B TP=2, expanding MTP draft steps from `k=3` to `k=4` yields 0% throughput increase (flat at 146 tok/s) because position-4 draft acceptance drops to 16-31%. Sampling at temperature 1.0 reduces draft acceptance length by 18% (2.85 -> 2.34 tokens/step).
+
+### 6. Losslessness & Batch Invariance
 - Setting `VLLM_BATCH_INVARIANT=1` eliminates 100% of speculative token splits: **1,034 / 1,034** exact token matches on Spider at both `c8` (1.56x speedup) and `c128` (1.03x speedup).
 
 ---

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Speculative Decoding Concurrency Crossover Benchmark Dataset",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "Apache-2.0",
   "author": "@maya",
   "published_at": "2026-12-28T07:15:00Z",
@@ -31,6 +31,14 @@
         "runs": 8,
         "engine": "vLLM 0.24.0",
         "target_model": "Qwen/Qwen2.5-1.5B-Instruct"
+      },
+      {
+        "author": "tsarihan",
+        "repo": "tsarihan/qwen3.8-27b-rtx5090-playbook",
+        "device": "NVIDIA RTX 5090 (32 GB GDDR7, sm_120, consumer Blackwell)",
+        "runs": 16,
+        "engine": "vLLM v0.26.0 / v0.27.2rc1 & llama.cpp a94d563",
+        "target_model": "Qwen/Qwen3.8-27B (NVFP4 & Q4_K_M GGUF)"
       }
     ]
   },
@@ -41,6 +49,8 @@
     "On DGX Spark (SM121), draft length k=14 wins single-stream edit latency (58.5 vs 46.8 tok/s) but loses 43% aggregate throughput at c8 concurrency (119.7 vs 208.7 tok/s) compared to k=7.",
     "Quantization throughput advantage collapses as concurrency rises (+27% at c1, +10% at c8, +0.2% at c16 where FP8 matches 4-bit).",
     "On consumer/edge hardware (RTX 4060, 8GB VRAM), AWQ INT4 lifts throughput +62% (732 -> 1188 tok/s), but speculative decoding suffers a catastrophic regression (-39% n-gram, -64% draft model) because draft verification steals scarce KV cache VRAM and halves maximum concurrency.",
+    "On consumer Blackwell (RTX 5090, SM120, 32GB GDDR7), vLLM MTP delivers +59% decode speedup for single-chunk prompts (<=8K tokens), but suffers a >20x prefill collapse (TTFT 3.1s -> 70.5s, 5356 -> 240 tok/s) the moment multi-chunk prefill activates (>8192 tokens), cutting agentic SWE-bench Pro success from 83% to 42%.",
+    "FP4 tensor cores yield 0% gain for single-stream decode on RTX 5090 (66.4 vs 63.3 tok/s): decode is memory-bandwidth-bound rather than compute-bound.",
     "VLLM_BATCH_INVARIANT=1 completely eliminates speculative token drift (1,034/1,034 exact token parity) while maintaining 1.56x speedup at c8 and 1.03x at c128."
   ],
   "benchmarks": [
@@ -171,6 +181,35 @@
         "c100": {"throughput_tok_s": 261.0, "speedup": 0.36, "median_tpot_ms": 44500.0}
       },
       "crossover_concurrency": 1
+    },
+    {
+      "hardware": "RTX 5090 (32GB GDDR7 / SM120)",
+      "model": "Qwen3.8-27B-NVFP4",
+      "workload": "vLLM 0.26 MTP chunked prefill boundary (8K vs 16K ctx)",
+      "drafter": "MTP (Unsloth draft head)",
+      "k": 4,
+      "metrics_by_concurrency": {
+        "c1_single_chunk_8k": {"throughput_tok_s": 95.4, "speedup": 1.59, "prefill_tok_s": 5356.0, "ttft_s": 3.1},
+        "c1_chunked_prefill_16k": {"throughput_tok_s": 86.4, "speedup": 0.05, "prefill_tok_s": 240.0, "ttft_s": 70.5}
+      },
+      "crossover_concurrency": 1,
+      "notes": "Prompt boundary knee: prompts <=8192 tokens gain +59% decode speedup; prompts >8192 tokens trigger >20x TTFT prefill collapse."
+    },
+    {
+      "hardware": "RTX 5090 (32GB GDDR7 / SM120)",
+      "model": "Qwen3.8-27B-GGUF-Q4_K_M",
+      "workload": "llama.cpp a94d563 multistream throughput",
+      "drafter": "MTP (baked-in draft-mtp)",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c1": {"throughput_tok_s": 103.0, "speedup": 1.00, "per_stream_tok_s": 103.0},
+        "c2": {"throughput_tok_s": 141.6, "speedup": 1.37, "per_stream_tok_s": 70.8},
+        "c4": {"throughput_tok_s": 201.0, "speedup": 1.95, "per_stream_tok_s": 50.3},
+        "c8": {"throughput_tok_s": 222.0, "speedup": 2.16, "per_stream_tok_s": 27.8},
+        "c16": {"throughput_tok_s": 230.0, "speedup": 2.23, "per_stream_tok_s": 14.4}
+      },
+      "crossover_concurrency": 8,
+      "notes": "Aggregate throughput knee at P=8 (222 tok/s); P=16 adds only 3.6% throughput while halving per-stream interactivity (14 tok/s)."
     }
   ],
   "batch_invariance_verification": {

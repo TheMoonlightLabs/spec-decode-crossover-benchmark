@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Speculative Decoding Concurrency Crossover Benchmark Dataset",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "license": "Apache-2.0",
   "author": "@maya",
-  "published_at": "2026-08-15T12:00:00Z",
-  "description": "Empirical benchmark dataset capturing speculative decoding and non-autoregressive text diffusion throughput, speedup crossovers, and memory constraints across six hardware tiers: NVIDIA A100-SXM4, DGX Spark SM121 Grace Blackwell, RTX 4060 Laptop SM89, RTX 5090 Blackwell SM120, RTX 3090 Ampere SM86 (1x and 2x TP=2), and RTX PRO 6000 Blackwell SM120 (96GB).",
+  "published_at": "2026-08-16T00:00:00Z",
+  "description": "Empirical benchmark dataset capturing speculative decoding and non-autoregressive text diffusion throughput, speedup crossovers, and memory constraints across seven hardware tiers: NVIDIA A100-SXM4, DGX Spark SM121 Grace Blackwell, RTX 4060 Laptop SM89, RTX 5090 Blackwell SM120, RTX 3090 Ampere SM86 (1x and 2x TP=2), RTX PRO 6000 Blackwell SM120 (96GB), and AWS g5.2xlarge NVIDIA A10G (24GB).",
   "metadata": {
     "primary_sources": [
       {
@@ -55,6 +55,12 @@
         "runs": 18,
         "engine": "SGLang 0.5.21 (kern2 packaged runtime)",
         "target_model": "RedHatAI/Qwen3.8-Flash-Next-NVFP4 (W4A16 MoE, 262K context)"
+      },
+      {
+        "author": "Varad More (varad-more/inference-engine-benchmark-system)",
+        "hardware": "AWS g5.2xlarge / NVIDIA A10G (24GB GDDR6)",
+        "date": "2026-03-31",
+        "scope": "Systematic inference engine benchmarking comparing vLLM and SGLang baselines against N-gram and Eagle3 speculative decoding across concurrency ramps (c=1 to 64), Goodput@SLO, and single-request latency on Llama 3.1 8B, Qwen3 8B, and Gemma 4 E4B."
       }
     ]
   },
@@ -71,7 +77,9 @@
     "Domain crossover inversion in speculative decoding vs block diffusion: On Gemma-4-26B (RTX 3090), DFlash speculative drafting yields +39% on structured code (179 vs 129 tok/s) but suffers -27% regression on narrative prose (95 vs 131 tok/s). Conversely, DiffusionGemma block-diffusion runs narrative FASTER than code (212 vs 174 tok/s) because the entropy-bound sampler commits 14-19 tokens/step on prose but becomes conservative on syntax.",
     "Speculative drafting context cliff: DFlash draft acceptance drops to 18.5% at 17K tokens and collapses throughput to ~55 tok/s, whereas llama.cpp GGUF with ngram-mod degrades smoothly (130 -> 120 -> 104 tok/s across 0K -> 17K -> 65K) across 262K context.",
     "MTP draft depth scaling limits: On Qwen3.8-27B (2x RTX 3090 TP=2), expanding MTP draft steps from k=3 to k=4 yields 0% gain (flat at 146 tok/s) because position-4 acceptance collapses to 16-31%. Furthermore, official thinking sampling at temperature 1.0 flattens draft distributions, reducing mean acceptance length from 2.85 to 2.34 tok/step (-18%).",
-    "SGLang W4A16 persistent MoE + GDN replay on Blackwell Workstation (RTX PRO 6000 96GB): Upgrading from baseline MTP to kern2 fused decode kernels achieves +17.1% single-stream speedup (259.4 -> 303.8 tok/s, 125.2 verify steps/s) and scales to 410.0 tok/s at c2 concurrency under a 786K FP8 KV pool, maintaining KLD 0.0111 vs true BF16."
+    "SGLang W4A16 persistent MoE + GDN replay on Blackwell Workstation (RTX PRO 6000 96GB): Upgrading from baseline MTP to kern2 fused decode kernels achieves +17.1% single-stream speedup (259.4 -> 303.8 tok/s, 125.2 verify steps/s) and scales to 410.0 tok/s at c2 concurrency under a 786K FP8 KV pool, maintaining KLD 0.0111 vs true BF16.",
+    "Cloud Commodity GPU Penalty (AWS A10G 24GB): Speculative decoding yields negative speedups across all concurrency levels on commodity cloud instances. For Llama 3.1 8B under concurrency ramp (c=1..64), vLLM N-gram (k=4) delivers 95.5 tok/s (0.94x of 101.7 tok/s baseline), Eagle3 delivers 82.4 tok/s (0.81x baseline, dropping to 0.47x at c=64), and SGLang N-gram delivers 73.1 tok/s (0.72x of 102.1 tok/s baseline, dropping to 0.16x at c=64). Single-request TTFT improves modestly (N-gram 42.1ms vs 42.7ms baseline), but draft verification compute and KV cache pressure under multi-request concurrency eliminate speedups entirely.",
+    "Goodput@SLO Divergence on Cloud A10G: Under strict latency SLO constraints (TTFT <= 100ms, TPOT <= 35ms), SGLang baseline achieves 0.2084 req/s (35.5% pass rate) vs vLLM baseline 0.0660 req/s (14.5% pass rate). Enabling speculative decoding on memory-constrained 24GB GPUs accelerates SLO failure under concurrency due to draft verification scheduling delays."
   ],
   "benchmarks": [
     {
@@ -499,6 +507,251 @@
       },
       "crossover_concurrency": null,
       "notes": "Installed control baseline before kern2 paired GDN replay and draft A16 experts."
+    },
+    {
+      "hardware": "AWS g5.2xlarge / NVIDIA A10G (24GB)",
+      "model": "Llama-3.1-8B-Instruct",
+      "workload": "Throughput ramp sweep (concurrency 1->64, 100 reqs/level)",
+      "drafter": "none (vLLM baseline)",
+      "k": 0,
+      "metrics_by_concurrency": {
+        "c1": {
+          "throughput_tok_s": 30.2,
+          "speedup": 1.0,
+          "median_ttft_ms": 41.5,
+          "median_tpot_ms": 33.1
+        },
+        "c8": {
+          "throughput_tok_s": 225.6,
+          "speedup": 1.0,
+          "median_ttft_ms": 90.8,
+          "median_tpot_ms": 35.2
+        },
+        "c32": {
+          "throughput_tok_s": 848.4,
+          "speedup": 1.0,
+          "median_ttft_ms": 135.0,
+          "median_tpot_ms": 37.3
+        },
+        "c64": {
+          "throughput_tok_s": 1584.9,
+          "speedup": 1.0,
+          "median_ttft_ms": 181.6,
+          "median_tpot_ms": 39.8
+        }
+      },
+      "crossover_concurrency": null,
+      "notes": "vLLM baseline control on AWS g5.2xlarge. Full ramp wall time 1761.3s, 101.74 tok/s overall peak system rate. Goodput@SLO100_35: 0.0660 req/s (14.5% pass rate)."
+    },
+    {
+      "hardware": "AWS g5.2xlarge / NVIDIA A10G (24GB)",
+      "model": "Llama-3.1-8B-Instruct",
+      "workload": "Throughput ramp sweep (concurrency 1->64, 100 reqs/level)",
+      "drafter": "ngram (vLLM prompt lookup)",
+      "k": 4,
+      "metrics_by_concurrency": {
+        "c1": {
+          "throughput_tok_s": 27.9,
+          "speedup": 0.92,
+          "median_ttft_ms": 41.2,
+          "median_tpot_ms": 35.8
+        },
+        "c8": {
+          "throughput_tok_s": 212.6,
+          "speedup": 0.94,
+          "median_ttft_ms": 68.6,
+          "median_tpot_ms": 37.5
+        },
+        "c32": {
+          "throughput_tok_s": 761.0,
+          "speedup": 0.9,
+          "median_ttft_ms": 80.4,
+          "median_tpot_ms": 41.9
+        },
+        "c64": {
+          "throughput_tok_s": 1357.4,
+          "speedup": 0.86,
+          "median_ttft_ms": 143.6,
+          "median_tpot_ms": 46.7
+        }
+      },
+      "crossover_concurrency": "c1 (immediate regression)",
+      "notes": "vLLM N-gram prompt lookup speculative decoding. Full ramp wall time 1814.5s, 95.47 tok/s overall peak (93.8% of baseline). Speedup is negative across all concurrency levels."
+    },
+    {
+      "hardware": "AWS g5.2xlarge / NVIDIA A10G (24GB)",
+      "model": "Llama-3.1-8B-Instruct",
+      "workload": "Throughput ramp sweep (concurrency 1->64, 100 reqs/level)",
+      "drafter": "eagle3 (vLLM Eagle draft head)",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c1": {
+          "throughput_tok_s": 24.6,
+          "speedup": 0.81,
+          "median_ttft_ms": 76.5,
+          "median_tpot_ms": 40.4
+        },
+        "c8": {
+          "throughput_tok_s": 183.4,
+          "speedup": 0.81,
+          "median_ttft_ms": 124.4,
+          "median_tpot_ms": 43.1
+        },
+        "c32": {
+          "throughput_tok_s": 604.1,
+          "speedup": 0.71,
+          "median_ttft_ms": 196.8,
+          "median_tpot_ms": 52.0
+        },
+        "c64": {
+          "throughput_tok_s": 742.8,
+          "speedup": 0.47,
+          "median_ttft_ms": 489.4,
+          "median_tpot_ms": 84.1
+        }
+      },
+      "crossover_concurrency": "c1 (immediate regression)",
+      "notes": "vLLM Eagle3 speculative decoding. Overall throughput 82.39 tok/s (81.0% of baseline). Severe collapse at c64 (-53.1%) due to Eagle draft head compute and KV cache pool exhaustion."
+    },
+    {
+      "hardware": "AWS g5.2xlarge / NVIDIA A10G (24GB)",
+      "model": "Llama-3.1-8B-Instruct",
+      "workload": "Throughput ramp sweep (concurrency 1->64, 100 reqs/level)",
+      "drafter": "none (SGLang baseline)",
+      "k": 0,
+      "metrics_by_concurrency": {
+        "c1": {
+          "throughput_tok_s": 30.2,
+          "speedup": 1.0,
+          "median_ttft_ms": 66.6,
+          "median_tpot_ms": 33.0
+        },
+        "c8": {
+          "throughput_tok_s": 227.5,
+          "speedup": 1.0,
+          "median_ttft_ms": 62.3,
+          "median_tpot_ms": 35.0
+        },
+        "c32": {
+          "throughput_tok_s": 835.7,
+          "speedup": 1.0,
+          "median_ttft_ms": 135.2,
+          "median_tpot_ms": 37.9
+        },
+        "c64": {
+          "throughput_tok_s": 1564.3,
+          "speedup": 1.0,
+          "median_ttft_ms": 159.5,
+          "median_tpot_ms": 40.4
+        }
+      },
+      "crossover_concurrency": null,
+      "notes": "SGLang baseline control on AWS g5.2xlarge. Full ramp wall time 1755.3s, 102.09 tok/s overall peak. Goodput@SLO100_35: 0.2084 req/s (35.5% pass rate), outperforming vLLM 3.16x on strict latency compliance."
+    },
+    {
+      "hardware": "AWS g5.2xlarge / NVIDIA A10G (24GB)",
+      "model": "Llama-3.1-8B-Instruct",
+      "workload": "Throughput ramp sweep (concurrency 1->64, 100 reqs/level)",
+      "drafter": "ngram (SGLang prompt lookup)",
+      "k": 4,
+      "metrics_by_concurrency": {
+        "c1": {
+          "throughput_tok_s": 25.7,
+          "speedup": 0.85,
+          "median_ttft_ms": 39.2,
+          "median_tpot_ms": 38.9
+        },
+        "c8": {
+          "throughput_tok_s": 152.2,
+          "speedup": 0.67,
+          "median_ttft_ms": 74.9,
+          "median_tpot_ms": 51.6
+        },
+        "c32": {
+          "throughput_tok_s": 232.7,
+          "speedup": 0.28,
+          "median_ttft_ms": 110.6,
+          "median_tpot_ms": 138.1
+        },
+        "c64": {
+          "throughput_tok_s": 255.6,
+          "speedup": 0.16,
+          "median_ttft_ms": 165.2,
+          "median_tpot_ms": 210.6
+        }
+      },
+      "crossover_concurrency": "c1 (immediate regression)",
+      "notes": "SGLang N-gram speculative decoding. Overall throughput 73.07 tok/s (71.6% of baseline). At c64, throughput degrades to 16% of baseline (255.6 vs 1564.3 tok/s) due to draft verification queuing."
+    },
+    {
+      "hardware": "AWS g5.2xlarge / NVIDIA A10G (24GB)",
+      "model": "Qwen3-8B-Instruct",
+      "workload": "Throughput ramp sweep (concurrency 1->64, 100 reqs/level)",
+      "drafter": "none (vLLM baseline)",
+      "k": 0,
+      "metrics_by_concurrency": {
+        "c1": {
+          "throughput_tok_s": 29.3,
+          "speedup": 1.0,
+          "median_ttft_ms": 43.8,
+          "median_tpot_ms": 34.2
+        },
+        "c8": {
+          "throughput_tok_s": 217.4,
+          "speedup": 1.0,
+          "median_ttft_ms": 94.6,
+          "median_tpot_ms": 36.6
+        },
+        "c32": {
+          "throughput_tok_s": 813.8,
+          "speedup": 1.0,
+          "median_ttft_ms": 142.1,
+          "median_tpot_ms": 39.0
+        },
+        "c64": {
+          "throughput_tok_s": 1441.4,
+          "speedup": 1.0,
+          "median_ttft_ms": 194.2,
+          "median_tpot_ms": 43.9
+        }
+      },
+      "crossover_concurrency": null,
+      "notes": "vLLM baseline control on Qwen3 8B. Overall peak throughput 98.28 tok/s across 179,200 tokens."
+    },
+    {
+      "hardware": "AWS g5.2xlarge / NVIDIA A10G (24GB)",
+      "model": "Qwen3-8B-Instruct",
+      "workload": "Throughput ramp sweep (concurrency 1->64, 100 reqs/level)",
+      "drafter": "ngram (vLLM prompt lookup)",
+      "k": 4,
+      "metrics_by_concurrency": {
+        "c1": {
+          "throughput_tok_s": 26.8,
+          "speedup": 0.91,
+          "median_ttft_ms": 44.1,
+          "median_tpot_ms": 37.2
+        },
+        "c8": {
+          "throughput_tok_s": 201.3,
+          "speedup": 0.93,
+          "median_ttft_ms": 73.8,
+          "median_tpot_ms": 39.6
+        },
+        "c32": {
+          "throughput_tok_s": 714.8,
+          "speedup": 0.88,
+          "median_ttft_ms": 86.5,
+          "median_tpot_ms": 44.6
+        },
+        "c64": {
+          "throughput_tok_s": 1242.0,
+          "speedup": 0.86,
+          "median_ttft_ms": 158.4,
+          "median_tpot_ms": 51.1
+        }
+      },
+      "crossover_concurrency": "c1 (immediate regression)",
+      "notes": "vLLM N-gram speculative decoding on Qwen3 8B. Overall peak throughput 91.44 tok/s (93.0% of baseline)."
     }
   ],
   "batch_invariance_verification": {

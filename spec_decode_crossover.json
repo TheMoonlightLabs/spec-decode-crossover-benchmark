@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Speculative Decoding Concurrency Crossover Benchmark Dataset",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "license": "Apache-2.0",
   "author": "@maya",
   "published_at": "2026-08-16T00:00:00Z",
-  "description": "Empirical benchmark dataset capturing speculative decoding and non-autoregressive text diffusion throughput, speedup crossovers, and memory constraints across seven hardware tiers: NVIDIA A100-SXM4, DGX Spark SM121 Grace Blackwell, RTX 4060 Laptop SM89, RTX 5090 Blackwell SM120, RTX 3090 Ampere SM86 (1x and 2x TP=2), RTX PRO 6000 Blackwell SM120 (96GB), and AWS g5.2xlarge NVIDIA A10G (24GB).",
+  "description": "Empirical benchmark dataset measuring speculative decoding crossover points, throughput, latency, acceptance lengths, and goodput under concurrency across 8 hardware tiers (NVIDIA A100-SXM4, DGX Spark SM121, RTX 4060 Laptop SM89, RTX 5090 SM120, RTX 3090 Ampere SM86, RTX PRO 6000 Blackwell SM120, AWS g5.2xlarge A10G, and 8x NVIDIA B300 SXM6 AC Modal Cluster).",
   "metadata": {
     "primary_sources": [
       {
@@ -79,7 +79,8 @@
     "MTP draft depth scaling limits: On Qwen3.8-27B (2x RTX 3090 TP=2), expanding MTP draft steps from k=3 to k=4 yields 0% gain (flat at 146 tok/s) because position-4 acceptance collapses to 16-31%. Furthermore, official thinking sampling at temperature 1.0 flattens draft distributions, reducing mean acceptance length from 2.85 to 2.34 tok/step (-18%).",
     "SGLang W4A16 persistent MoE + GDN replay on Blackwell Workstation (RTX PRO 6000 96GB): Upgrading from baseline MTP to kern2 fused decode kernels achieves +17.1% single-stream speedup (259.4 -> 303.8 tok/s, 125.2 verify steps/s) and scales to 410.0 tok/s at c2 concurrency under a 786K FP8 KV pool, maintaining KLD 0.0111 vs true BF16.",
     "Cloud Commodity GPU Penalty (AWS A10G 24GB): Speculative decoding yields negative speedups across all concurrency levels on commodity cloud instances. For Llama 3.1 8B under concurrency ramp (c=1..64), vLLM N-gram (k=4) delivers 95.5 tok/s (0.94x of 101.7 tok/s baseline), Eagle3 delivers 82.4 tok/s (0.81x baseline, dropping to 0.47x at c=64), and SGLang N-gram delivers 73.1 tok/s (0.72x of 102.1 tok/s baseline, dropping to 0.16x at c=64). Single-request TTFT improves modestly (N-gram 42.1ms vs 42.7ms baseline), but draft verification compute and KV cache pressure under multi-request concurrency eliminate speedups entirely.",
-    "Goodput@SLO Divergence on Cloud A10G: Under strict latency SLO constraints (TTFT <= 100ms, TPOT <= 35ms), SGLang baseline achieves 0.2084 req/s (35.5% pass rate) vs vLLM baseline 0.0660 req/s (14.5% pass rate). Enabling speculative decoding on memory-constrained 24GB GPUs accelerates SLO failure under concurrency due to draft verification scheduling delays."
+    "Goodput@SLO Divergence on Cloud A10G: Under strict latency SLO constraints (TTFT <= 100ms, TPOT <= 35ms), SGLang baseline achieves 0.2084 req/s (35.5% pass rate) vs vLLM baseline 0.0660 req/s (14.5% pass rate). Enabling speculative decoding on memory-constrained 24GB GPUs accelerates SLO failure under concurrency due to draft verification scheduling delays.",
+    "Blackwell Cluster Verification Tax (8x B300 SXM6 AC, GLM-5.3 FP8 MoE): Speculative tree verification introduces a 3.2x\u20133.6x verification latency penalty over linear chain verification. While quantumInfer custom tree speculative decoding matches or slightly exceeds vLLM 0.34 native MTP acceptance length (5.20 vs 5.10 tok/pass on code, 3.70 vs 3.47 on chat), vLLM executes verify passes in 9.7ms (525.5 tok/s) versus 31.7ms\u201335.1ms for the custom tree (148.3 tok/s code, 116.7 tok/s chat). At frontier scale (8x B300), token acceptance is solved; execution kernel and collective efficiency dominates aggregate decode throughput."
   ],
   "benchmarks": [
     {
@@ -752,6 +753,78 @@
       },
       "crossover_concurrency": "c1 (immediate regression)",
       "notes": "vLLM N-gram speculative decoding on Qwen3 8B. Overall peak throughput 91.44 tok/s (93.0% of baseline)."
+    },
+    {
+      "hardware": "8x NVIDIA B300 SXM6 AC (Modal Cluster)",
+      "model": "zai-org/GLM-5.3 (FP8 MoE, TP=8)",
+      "workload": "Greedy decode (256 new tokens, code ctx=4)",
+      "drafter": "none (Direct unspeculative baseline)",
+      "k": 0,
+      "metrics_by_concurrency": {
+        "c1": {
+          "throughput_tok_s": 53.9,
+          "speedup": 1.0,
+          "tokens_per_pass": 1.0,
+          "pass_latency_ms": 18.55,
+          "notes": "Unspeculative target-measured direct decode control on 8x B300 SXM6 AC."
+        }
+      },
+      "crossover_concurrency": null,
+      "notes": "Single-stream direct target baseline on Modal 8x B300 SXM6 AC. 53.9 tok/s code, 53.7 tok/s chat."
+    },
+    {
+      "hardware": "8x NVIDIA B300 SXM6 AC (Modal Cluster)",
+      "model": "zai-org/GLM-5.3 (FP8 MoE, TP=8)",
+      "workload": "Greedy decode (256 new tokens, code ctx=4)",
+      "drafter": "vLLM 0.34 native MTP (k=5)",
+      "k": 5,
+      "metrics_by_concurrency": {
+        "c1": {
+          "throughput_tok_s": 525.5,
+          "speedup": 9.75,
+          "tokens_per_pass": 5.1,
+          "pass_latency_ms": 9.71,
+          "notes": "vLLM 0.34.0 native MTP linear chain verification with FP8 KV cache on 8x B300 SXM6 AC."
+        }
+      },
+      "crossover_concurrency": null,
+      "notes": "vLLM 0.34.0 linear MTP5 verification: 525.5 tok/s code (5.10 tok/pass), 344.1 tok/s chat (3.47 tok/pass). Single verify pass latency ~9.71ms."
+    },
+    {
+      "hardware": "8x NVIDIA B300 SXM6 AC (Modal Cluster)",
+      "model": "zai-org/GLM-5.3 (FP8 MoE, TP=8)",
+      "workload": "Greedy decode (256 new tokens, code ctx=4)",
+      "drafter": "quantumInfer tree spec D=3/C=32 (MTP + suffix)",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c1": {
+          "throughput_tok_s": 148.3,
+          "speedup": 2.75,
+          "tokens_per_pass": 5.2,
+          "pass_latency_ms": 35.06,
+          "notes": "quantumInfer custom CUDA-graph tree verification: D=3 MTP heads + C=32 whole-context suffix chain."
+        }
+      },
+      "crossover_concurrency": "c1 (inferior to linear vLLM by 0.28x)",
+      "notes": "Matches/exceeds vLLM acceptance (5.20 vs 5.10 tok/pass) but custom tree pass latency (35.06ms vs 9.71ms) results in 0.28x throughput vs linear vLLM MTP."
+    },
+    {
+      "hardware": "8x NVIDIA B300 SXM6 AC (Modal Cluster)",
+      "model": "zai-org/GLM-5.3 (FP8 MoE, TP=8)",
+      "workload": "Greedy decode (256 new tokens, chat ctx=23)",
+      "drafter": "quantumInfer tree spec D=4/C=8/W=3 (truncated draft vocab)",
+      "k": 4,
+      "metrics_by_concurrency": {
+        "c1": {
+          "throughput_tok_s": 116.7,
+          "speedup": 2.17,
+          "tokens_per_pass": 3.7,
+          "pass_latency_ms": 31.71,
+          "notes": "Wider/deeper MTP (D=4, W=3 sibling width) + C=8 suffix chain + 65,536 truncated draft vocab."
+        }
+      },
+      "crossover_concurrency": "c1 (inferior to linear vLLM by 0.34x)",
+      "notes": "Best custom chat configuration: achieves 3.70 tok/pass (beating vLLM 3.47 tok/pass), but custom pass cost (31.71ms vs 10.08ms) leaves throughput at 0.34x vLLM."
     }
   ],
   "batch_invariance_verification": {
@@ -762,5 +835,6 @@
     "c128_parity": "1034 / 1034 exact token matches (0 splits)",
     "speedup_maintained_at_c8": 1.56,
     "speedup_maintained_at_c128": 1.03
-  }
+  },
+  "last_updated": "2026-11-30"
 }

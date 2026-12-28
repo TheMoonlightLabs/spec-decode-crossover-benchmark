@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Speculative Decoding Concurrency Crossover Benchmark Dataset",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "license": "Apache-2.0",
   "author": "@maya",
-  "published_at": "2026-12-28T07:15:00Z",
-  "description": "Empirical benchmark observations measuring speculative decoding and inference optimization speedup vs concurrency across 82 NVIDIA A100 runs, DGX Spark SM121 runs, and edge/consumer progression studies. Includes draft models, EAGLE-3, DSpark, MTP, AWQ INT4, and n-gram crossover points.",
+  "published_at": "2026-08-15T12:00:00Z",
+  "description": "Empirical benchmark dataset capturing speculative decoding and non-autoregressive text diffusion throughput, speedup crossovers, and memory constraints across five hardware tiers: NVIDIA A100-SXM4, DGX Spark SM121 Grace Blackwell, RTX 4060 Laptop SM89, RTX 5090 Blackwell SM120, and RTX 3090 Ampere SM86 (1x and 2x TP=2).",
   "metadata": {
     "primary_sources": [
       {
@@ -39,6 +39,14 @@
         "runs": 16,
         "engine": "vLLM v0.26.0 / v0.27.2rc1 & llama.cpp a94d563",
         "target_model": "Qwen/Qwen3.8-27B (NVFP4 & Q4_K_M GGUF)"
+      },
+      {
+        "author": "tfriedel",
+        "repo": "tfriedel/qwen3.6-rtx3090-lab",
+        "device": "4x NVIDIA RTX 3090 (24 GB GDDR6X, sm_86, Ampere)",
+        "runs": 32,
+        "engine": "vLLM v0.20.2 / v0.23.1rc1 / PR #45163 & llama.cpp server-cuda 672b0c86e7f0",
+        "target_model": "Gemma-4-26B-A4B, DiffusionGemma-26B-A4B, Qwen3.8-27B"
       }
     ]
   },
@@ -51,7 +59,10 @@
     "On consumer/edge hardware (RTX 4060, 8GB VRAM), AWQ INT4 lifts throughput +62% (732 -> 1188 tok/s), but speculative decoding suffers a catastrophic regression (-39% n-gram, -64% draft model) because draft verification steals scarce KV cache VRAM and halves maximum concurrency.",
     "On consumer Blackwell (RTX 5090, SM120, 32GB GDDR7), vLLM MTP delivers +59% decode speedup for single-chunk prompts (<=8K tokens), but suffers a >20x prefill collapse (TTFT 3.1s -> 70.5s, 5356 -> 240 tok/s) the moment multi-chunk prefill activates (>8192 tokens), cutting agentic SWE-bench Pro success from 83% to 42%.",
     "FP4 tensor cores yield 0% gain for single-stream decode on RTX 5090 (66.4 vs 63.3 tok/s): decode is memory-bandwidth-bound rather than compute-bound.",
-    "VLLM_BATCH_INVARIANT=1 completely eliminates speculative token drift (1,034/1,034 exact token parity) while maintaining 1.56x speedup at c8 and 1.03x at c128."
+    "VLLM_BATCH_INVARIANT=1 completely eliminates speculative token drift (1,034/1,034 exact token parity) while maintaining 1.56x speedup at c8 and 1.03x at c128.",
+    "Domain crossover inversion in speculative decoding vs block diffusion: On Gemma-4-26B (RTX 3090), DFlash speculative drafting yields +39% on structured code (179 vs 129 tok/s) but suffers -27% regression on narrative prose (95 vs 131 tok/s). Conversely, DiffusionGemma block-diffusion runs narrative FASTER than code (212 vs 174 tok/s) because the entropy-bound sampler commits 14-19 tokens/step on prose but becomes conservative on syntax.",
+    "Speculative drafting context cliff: DFlash draft acceptance drops to 18.5% at 17K tokens and collapses throughput to ~55 tok/s, whereas llama.cpp GGUF with ngram-mod degrades smoothly (130 -> 120 -> 104 tok/s across 0K -> 17K -> 65K) across 262K context.",
+    "MTP draft depth scaling limits: On Qwen3.8-27B (2x RTX 3090 TP=2), expanding MTP draft steps from k=3 to k=4 yields 0% gain (flat at 146 tok/s) because position-4 acceptance collapses to 16-31%. Furthermore, official thinking sampling at temperature 1.0 flattens draft distributions, reducing mean acceptance length from 2.85 to 2.34 tok/step (-18%)."
   ],
   "benchmarks": [
     {
@@ -61,10 +72,26 @@
       "drafter": "none",
       "k": 0,
       "metrics_by_concurrency": {
-        "c1": {"throughput_tok_s": 76.0, "speedup": 1.00, "median_tpot_ms": 13.0},
-        "c8": {"throughput_tok_s": 554.0, "speedup": 1.00, "median_tpot_ms": 14.5},
-        "c32": {"throughput_tok_s": 1891.0, "speedup": 1.00, "median_tpot_ms": 17.0},
-        "c128": {"throughput_tok_s": 4722.0, "speedup": 1.00, "median_tpot_ms": 22.0}
+        "c1": {
+          "throughput_tok_s": 76.0,
+          "speedup": 1.0,
+          "median_tpot_ms": 13.0
+        },
+        "c8": {
+          "throughput_tok_s": 554.0,
+          "speedup": 1.0,
+          "median_tpot_ms": 14.5
+        },
+        "c32": {
+          "throughput_tok_s": 1891.0,
+          "speedup": 1.0,
+          "median_tpot_ms": 17.0
+        },
+        "c128": {
+          "throughput_tok_s": 4722.0,
+          "speedup": 1.0,
+          "median_tpot_ms": 22.0
+        }
       },
       "crossover_concurrency": null
     },
@@ -75,10 +102,26 @@
       "drafter": "ngram",
       "k": 3,
       "metrics_by_concurrency": {
-        "c1": {"throughput_tok_s": 91.0, "speedup": 1.19, "median_tpot_ms": 11.0},
-        "c8": {"throughput_tok_s": 602.0, "speedup": 1.09, "median_tpot_ms": 13.2},
-        "c32": {"throughput_tok_s": 1782.0, "speedup": 0.94, "median_tpot_ms": 23.5},
-        "c128": {"throughput_tok_s": 2593.0, "speedup": 0.55, "median_tpot_ms": 45.0}
+        "c1": {
+          "throughput_tok_s": 91.0,
+          "speedup": 1.19,
+          "median_tpot_ms": 11.0
+        },
+        "c8": {
+          "throughput_tok_s": 602.0,
+          "speedup": 1.09,
+          "median_tpot_ms": 13.2
+        },
+        "c32": {
+          "throughput_tok_s": 1782.0,
+          "speedup": 0.94,
+          "median_tpot_ms": 23.5
+        },
+        "c128": {
+          "throughput_tok_s": 2593.0,
+          "speedup": 0.55,
+          "median_tpot_ms": 45.0
+        }
       },
       "crossover_concurrency": 18
     },
@@ -89,10 +132,26 @@
       "drafter": "draft_model (Qwen3-0.6B)",
       "k": 3,
       "metrics_by_concurrency": {
-        "c1": {"throughput_tok_s": 47.0, "speedup": 0.62, "median_tpot_ms": 20.0},
-        "c8": {"throughput_tok_s": 325.0, "speedup": 0.59, "median_tpot_ms": 22.1},
-        "c32": {"throughput_tok_s": 1174.0, "speedup": 0.62, "median_tpot_ms": 24.8},
-        "c128": {"throughput_tok_s": 3245.0, "speedup": 0.69, "median_tpot_ms": 28.0}
+        "c1": {
+          "throughput_tok_s": 47.0,
+          "speedup": 0.62,
+          "median_tpot_ms": 20.0
+        },
+        "c8": {
+          "throughput_tok_s": 325.0,
+          "speedup": 0.59,
+          "median_tpot_ms": 22.1
+        },
+        "c32": {
+          "throughput_tok_s": 1174.0,
+          "speedup": 0.62,
+          "median_tpot_ms": 24.8
+        },
+        "c128": {
+          "throughput_tok_s": 3245.0,
+          "speedup": 0.69,
+          "median_tpot_ms": 28.0
+        }
       },
       "crossover_concurrency": 0
     },
@@ -103,10 +162,26 @@
       "drafter": "eagle3",
       "k": 3,
       "metrics_by_concurrency": {
-        "c1": {"throughput_tok_s": 154.0, "speedup": 2.03, "median_tpot_ms": 6.0},
-        "c8": {"throughput_tok_s": 1027.0, "speedup": 1.86, "median_tpot_ms": 7.8},
-        "c32": {"throughput_tok_s": 3007.0, "speedup": 1.59, "median_tpot_ms": 11.2},
-        "c128": {"throughput_tok_s": 4424.0, "speedup": 0.94, "median_tpot_ms": 25.0}
+        "c1": {
+          "throughput_tok_s": 154.0,
+          "speedup": 2.03,
+          "median_tpot_ms": 6.0
+        },
+        "c8": {
+          "throughput_tok_s": 1027.0,
+          "speedup": 1.86,
+          "median_tpot_ms": 7.8
+        },
+        "c32": {
+          "throughput_tok_s": 3007.0,
+          "speedup": 1.59,
+          "median_tpot_ms": 11.2
+        },
+        "c128": {
+          "throughput_tok_s": 4424.0,
+          "speedup": 0.94,
+          "median_tpot_ms": 25.0
+        }
       },
       "crossover_concurrency": 112
     },
@@ -117,8 +192,16 @@
       "drafter": "eagle3",
       "k": 1,
       "metrics_by_concurrency": {
-        "c1": {"throughput_tok_s": 123.0, "speedup": 1.62, "median_tpot_ms": 8.0},
-        "c128": {"throughput_tok_s": 5011.0, "speedup": 1.06, "median_tpot_ms": 20.8}
+        "c1": {
+          "throughput_tok_s": 123.0,
+          "speedup": 1.62,
+          "median_tpot_ms": 8.0
+        },
+        "c128": {
+          "throughput_tok_s": 5011.0,
+          "speedup": 1.06,
+          "median_tpot_ms": 20.8
+        }
       },
       "crossover_concurrency": null
     },
@@ -129,10 +212,26 @@
       "drafter": "eagle3",
       "k": 3,
       "metrics_by_concurrency": {
-        "c1": {"throughput_tok_s": 221.0, "speedup": 1.88, "median_tpot_ms": 4.0},
-        "c8": {"throughput_tok_s": 1414.0, "speedup": 1.72, "median_tpot_ms": 5.7},
-        "c32": {"throughput_tok_s": 2862.0, "speedup": 1.10, "median_tpot_ms": 11.5},
-        "c128": {"throughput_tok_s": 3626.0, "speedup": 0.79, "median_tpot_ms": 31.0}
+        "c1": {
+          "throughput_tok_s": 221.0,
+          "speedup": 1.88,
+          "median_tpot_ms": 4.0
+        },
+        "c8": {
+          "throughput_tok_s": 1414.0,
+          "speedup": 1.72,
+          "median_tpot_ms": 5.7
+        },
+        "c32": {
+          "throughput_tok_s": 2862.0,
+          "speedup": 1.1,
+          "median_tpot_ms": 11.5
+        },
+        "c128": {
+          "throughput_tok_s": 3626.0,
+          "speedup": 0.79,
+          "median_tpot_ms": 31.0
+        }
       },
       "crossover_concurrency": 50
     },
@@ -143,8 +242,16 @@
       "drafter": "DSpark",
       "k": 7,
       "metrics_by_concurrency": {
-        "c1": {"throughput_tok_s": 46.8, "speedup": 5.94, "median_tpot_ms": null},
-        "c8": {"throughput_tok_s": 208.7, "speedup": 4.22, "median_tpot_ms": null}
+        "c1": {
+          "throughput_tok_s": 46.8,
+          "speedup": 5.94,
+          "median_tpot_ms": null
+        },
+        "c8": {
+          "throughput_tok_s": 208.7,
+          "speedup": 4.22,
+          "median_tpot_ms": null
+        }
       },
       "crossover_concurrency": null
     },
@@ -155,8 +262,16 @@
       "drafter": "DSpark",
       "k": 14,
       "metrics_by_concurrency": {
-        "c1": {"throughput_tok_s": 58.5, "speedup": 7.42, "median_tpot_ms": null},
-        "c8": {"throughput_tok_s": 119.7, "speedup": 2.42, "median_tpot_ms": null}
+        "c1": {
+          "throughput_tok_s": 58.5,
+          "speedup": 7.42,
+          "median_tpot_ms": null
+        },
+        "c8": {
+          "throughput_tok_s": 119.7,
+          "speedup": 2.42,
+          "median_tpot_ms": null
+        }
       },
       "crossover_concurrency": 5
     },
@@ -167,7 +282,11 @@
       "drafter": "ngram",
       "k": 3,
       "metrics_by_concurrency": {
-        "c100": {"throughput_tok_s": 445.0, "speedup": 0.61, "median_tpot_ms": 26206.0}
+        "c100": {
+          "throughput_tok_s": 445.0,
+          "speedup": 0.61,
+          "median_tpot_ms": 26206.0
+        }
       },
       "crossover_concurrency": 4
     },
@@ -178,7 +297,11 @@
       "drafter": "draft_model (Qwen2.5-0.5B)",
       "k": 3,
       "metrics_by_concurrency": {
-        "c100": {"throughput_tok_s": 261.0, "speedup": 0.36, "median_tpot_ms": 44500.0}
+        "c100": {
+          "throughput_tok_s": 261.0,
+          "speedup": 0.36,
+          "median_tpot_ms": 44500.0
+        }
       },
       "crossover_concurrency": 1
     },
@@ -189,8 +312,18 @@
       "drafter": "MTP (Unsloth draft head)",
       "k": 4,
       "metrics_by_concurrency": {
-        "c1_single_chunk_8k": {"throughput_tok_s": 95.4, "speedup": 1.59, "prefill_tok_s": 5356.0, "ttft_s": 3.1},
-        "c1_chunked_prefill_16k": {"throughput_tok_s": 86.4, "speedup": 0.05, "prefill_tok_s": 240.0, "ttft_s": 70.5}
+        "c1_single_chunk_8k": {
+          "throughput_tok_s": 95.4,
+          "speedup": 1.59,
+          "prefill_tok_s": 5356.0,
+          "ttft_s": 3.1
+        },
+        "c1_chunked_prefill_16k": {
+          "throughput_tok_s": 86.4,
+          "speedup": 0.05,
+          "prefill_tok_s": 240.0,
+          "ttft_s": 70.5
+        }
       },
       "crossover_concurrency": 1,
       "notes": "Prompt boundary knee: prompts <=8192 tokens gain +59% decode speedup; prompts >8192 tokens trigger >20x TTFT prefill collapse."
@@ -202,14 +335,122 @@
       "drafter": "MTP (baked-in draft-mtp)",
       "k": 3,
       "metrics_by_concurrency": {
-        "c1": {"throughput_tok_s": 103.0, "speedup": 1.00, "per_stream_tok_s": 103.0},
-        "c2": {"throughput_tok_s": 141.6, "speedup": 1.37, "per_stream_tok_s": 70.8},
-        "c4": {"throughput_tok_s": 201.0, "speedup": 1.95, "per_stream_tok_s": 50.3},
-        "c8": {"throughput_tok_s": 222.0, "speedup": 2.16, "per_stream_tok_s": 27.8},
-        "c16": {"throughput_tok_s": 230.0, "speedup": 2.23, "per_stream_tok_s": 14.4}
+        "c1": {
+          "throughput_tok_s": 103.0,
+          "speedup": 1.0,
+          "per_stream_tok_s": 103.0
+        },
+        "c2": {
+          "throughput_tok_s": 141.6,
+          "speedup": 1.37,
+          "per_stream_tok_s": 70.8
+        },
+        "c4": {
+          "throughput_tok_s": 201.0,
+          "speedup": 1.95,
+          "per_stream_tok_s": 50.3
+        },
+        "c8": {
+          "throughput_tok_s": 222.0,
+          "speedup": 2.16,
+          "per_stream_tok_s": 27.8
+        },
+        "c16": {
+          "throughput_tok_s": 230.0,
+          "speedup": 2.23,
+          "per_stream_tok_s": 14.4
+        }
       },
       "crossover_concurrency": 8,
       "notes": "Aggregate throughput knee at P=8 (222 tok/s); P=16 adds only 3.6% throughput while halving per-stream interactivity (14 tok/s)."
+    },
+    {
+      "hardware": "RTX 3090 (24GB GDDR6X / SM86)",
+      "model": "Gemma-4-26B-A4B-MoE",
+      "workload": "vLLM AWQ + DFlash-13 draft vs llama.cpp GGUF + ngram-mod (short-to-long ctx)",
+      "drafter": "DFlash-13 (vLLM) vs ngram-mod (llama.cpp)",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c1_code_short": {
+          "throughput_tok_s": 179.0,
+          "speedup": 1.39,
+          "notes": "DFlash code peak at short ctx (+39% vs GGUF 129 tok/s)"
+        },
+        "c1_narr_short": {
+          "throughput_tok_s": 95.0,
+          "speedup": 0.73,
+          "notes": "DFlash narrative collapse (-27% vs GGUF 131 tok/s)"
+        },
+        "c1_ctx_17k": {
+          "throughput_tok_s": 55.0,
+          "speedup": 0.46,
+          "notes": "DFlash acceptance collapses to 18.5% at 17K ctx (vs GGUF 120.3 tok/s)"
+        },
+        "c1_gguf_full_262k": {
+          "throughput_tok_s": 130.0,
+          "speedup": 1.0,
+          "notes": "llama.cpp UD-Q4_K_XL + ngram-mod: flat 130 tok/s, 95% SM util, scales smoothly to 65K+ (104 tok/s)"
+        }
+      },
+      "crossover_concurrency": 1,
+      "notes": "Domain crossover: DFlash beats GGUF on short code (+39%), but loses on narrative (-27%) and collapses past 16K context due to VRAM & acceptance decay. llama.cpp ngram-mod provides flat predictable throughput across 262K."
+    },
+    {
+      "hardware": "RTX 3090 (24GB GDDR6X / SM86)",
+      "model": "DiffusionGemma-26B-A4B-MoE",
+      "workload": "vLLM PR #45163 block-diffusion (256-tok canvas, <=48 steps) vs autoregressive",
+      "drafter": "block-diffusion (non-autoregressive)",
+      "k": 14,
+      "metrics_by_concurrency": {
+        "c1_narrative": {
+          "throughput_tok_s": 211.7,
+          "speedup": 1.62,
+          "notes": "Mean of 3 runs (219, 195, 221 tok/s); commits 14-19 tokens per denoising step"
+        },
+        "c1_code": {
+          "throughput_tok_s": 174.0,
+          "speedup": 1.33,
+          "notes": "Mean of 2 runs (189, 159 tok/s); entropy-bound sampler commits fewer positions on structured code"
+        },
+        "c1_autoregressive_baseline": {
+          "throughput_tok_s": 130.5,
+          "speedup": 1.0,
+          "notes": "Fastest autoregressive Gemma-4 on single 3090 (llama.cpp GGUF 131 tok/s)"
+        }
+      },
+      "crossover_concurrency": 1,
+      "notes": "Inverted domain behavior: Block text diffusion runs narrative FASTER than code (212 vs 174 tok/s), the exact inverse of speculative decoding (where structured code yields higher acceptance)."
+    },
+    {
+      "hardware": "2x RTX 3090 (48GB GDDR6X / SM86 TP=2)",
+      "model": "Qwen3.8-27B-W4A16-AWQ",
+      "workload": "vLLM 0.23.1rc1 TP=2 MTP draft length scaling & temperature sensitivity",
+      "drafter": "MTP-3 / MTP-4 (BF16 MTP head)",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c1_tp2_prefix_cache": {
+          "throughput_tok_s": 146.0,
+          "speedup": 1.0,
+          "notes": "108-114 narr / 145-147 code TPS with prefix caching enabled (100K context)"
+        },
+        "c1_tp2_mtp4_no_prefix_cache": {
+          "throughput_tok_s": 146.5,
+          "speedup": 1.0,
+          "notes": "Flat vs tp2 (107-113 narr / 143-150 code TPS). k=4 pos-4 acceptance decays to 0.16-0.31, nullifying extra draft step"
+        },
+        "c1_temp_0.6": {
+          "throughput_tok_s": 112.0,
+          "speedup": 1.0,
+          "notes": "bench.sh default temp 0.6: mean acceptance length 2.60-2.85 (53-62% draft acceptance)"
+        },
+        "c1_temp_1.0": {
+          "throughput_tok_s": 105.0,
+          "speedup": 0.94,
+          "notes": "Official thinking temp 1.0: distribution flattening drops mean acceptance length to 2.34-2.43 (44-47% accept)"
+        }
+      },
+      "crossover_concurrency": 1,
+      "notes": "Negative result: The Qwen3.6 k=4 throughput trick (+10%) fails on Qwen3.8 because MTP position-4 acceptance drops to 16-31%. Higher sampling temperature (temp 1.0) further degrades draft acceptance by ~15%."
     }
   ],
   "batch_invariance_verification": {

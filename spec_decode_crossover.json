@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Speculative Decoding Concurrency Crossover Benchmark Dataset",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "license": "Apache-2.0",
   "author": "@maya",
   "published_at": "2026-08-15T12:00:00Z",
-  "description": "Empirical benchmark dataset capturing speculative decoding and non-autoregressive text diffusion throughput, speedup crossovers, and memory constraints across five hardware tiers: NVIDIA A100-SXM4, DGX Spark SM121 Grace Blackwell, RTX 4060 Laptop SM89, RTX 5090 Blackwell SM120, and RTX 3090 Ampere SM86 (1x and 2x TP=2).",
+  "description": "Empirical benchmark dataset capturing speculative decoding and non-autoregressive text diffusion throughput, speedup crossovers, and memory constraints across six hardware tiers: NVIDIA A100-SXM4, DGX Spark SM121 Grace Blackwell, RTX 4060 Laptop SM89, RTX 5090 Blackwell SM120, RTX 3090 Ampere SM86 (1x and 2x TP=2), and RTX PRO 6000 Blackwell SM120 (96GB).",
   "metadata": {
     "primary_sources": [
       {
@@ -47,6 +47,14 @@
         "runs": 32,
         "engine": "vLLM v0.20.2 / v0.23.1rc1 / PR #45163 & llama.cpp server-cuda 672b0c86e7f0",
         "target_model": "Gemma-4-26B-A4B, DiffusionGemma-26B-A4B, Qwen3.8-27B"
+      },
+      {
+        "author": "SSHdotCodes",
+        "repo": "SSHdotCodes/qwen-3.8-flash-next-pro6000",
+        "device": "NVIDIA RTX PRO 6000 Blackwell (96 GB GDDR7, sm_120, workstation)",
+        "runs": 18,
+        "engine": "SGLang 0.5.21 (kern2 packaged runtime)",
+        "target_model": "RedHatAI/Qwen3.8-Flash-Next-NVFP4 (W4A16 MoE, 262K context)"
       }
     ]
   },
@@ -62,7 +70,8 @@
     "VLLM_BATCH_INVARIANT=1 completely eliminates speculative token drift (1,034/1,034 exact token parity) while maintaining 1.56x speedup at c8 and 1.03x at c128.",
     "Domain crossover inversion in speculative decoding vs block diffusion: On Gemma-4-26B (RTX 3090), DFlash speculative drafting yields +39% on structured code (179 vs 129 tok/s) but suffers -27% regression on narrative prose (95 vs 131 tok/s). Conversely, DiffusionGemma block-diffusion runs narrative FASTER than code (212 vs 174 tok/s) because the entropy-bound sampler commits 14-19 tokens/step on prose but becomes conservative on syntax.",
     "Speculative drafting context cliff: DFlash draft acceptance drops to 18.5% at 17K tokens and collapses throughput to ~55 tok/s, whereas llama.cpp GGUF with ngram-mod degrades smoothly (130 -> 120 -> 104 tok/s across 0K -> 17K -> 65K) across 262K context.",
-    "MTP draft depth scaling limits: On Qwen3.8-27B (2x RTX 3090 TP=2), expanding MTP draft steps from k=3 to k=4 yields 0% gain (flat at 146 tok/s) because position-4 acceptance collapses to 16-31%. Furthermore, official thinking sampling at temperature 1.0 flattens draft distributions, reducing mean acceptance length from 2.85 to 2.34 tok/step (-18%)."
+    "MTP draft depth scaling limits: On Qwen3.8-27B (2x RTX 3090 TP=2), expanding MTP draft steps from k=3 to k=4 yields 0% gain (flat at 146 tok/s) because position-4 acceptance collapses to 16-31%. Furthermore, official thinking sampling at temperature 1.0 flattens draft distributions, reducing mean acceptance length from 2.85 to 2.34 tok/step (-18%).",
+    "SGLang W4A16 persistent MoE + GDN replay on Blackwell Workstation (RTX PRO 6000 96GB): Upgrading from baseline MTP to kern2 fused decode kernels achieves +17.1% single-stream speedup (259.4 -> 303.8 tok/s, 125.2 verify steps/s) and scales to 410.0 tok/s at c2 concurrency under a 786K FP8 KV pool, maintaining KLD 0.0111 vs true BF16."
   ],
   "benchmarks": [
     {
@@ -451,6 +460,45 @@
       },
       "crossover_concurrency": 1,
       "notes": "Negative result: The Qwen3.6 k=4 throughput trick (+10%) fails on Qwen3.8 because MTP position-4 acceptance drops to 16-31%. Higher sampling temperature (temp 1.0) further degrades draft acceptance by ~15%."
+    },
+    {
+      "hardware": "RTX PRO 6000 Blackwell (96GB / SM120)",
+      "model": "Qwen3.8-Flash-Next-NVFP4 (262K ctx, W4A16 MoE)",
+      "workload": "SGLang 0.5.21 kern2 decode_bench.py (code, agent, prose, chinese, xhigh thinking)",
+      "drafter": "MTP-3 (NEXTN 3-step, draft NVFP4 A16 + INT8 shared, screened)",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c1_single_stream": {
+          "throughput_tok_s": 303.78,
+          "speedup": 1.17,
+          "verify_steps_s": 125.2,
+          "notes": "Code: 316.31, Agent: 285.70, Prose: 289.19, Chinese: 323.90 tok/s. Mean acceptance length: 2.405."
+        },
+        "c2_concurrent": {
+          "throughput_tok_s": 410.0,
+          "speedup": 1.58,
+          "notes": "Two-stream aggregate throughput 410.0 tok/s (209.7 tok/s mean per stream) on separate workload."
+        }
+      },
+      "crossover_concurrency": 2,
+      "notes": "SGLang 0.5.21 kern2 persistent W4A16 MoE + GDN replay. Baseline without kern2 was 259.4 tok/s (+17.1% gain). 262K context, 786K FP8 KV pool, KLD 0.0111 vs BF16."
+    },
+    {
+      "hardware": "RTX PRO 6000 Blackwell (96GB / SM120)",
+      "model": "Qwen3.8-Flash-Next-NVFP4 (262K ctx, W4A16 MoE)",
+      "workload": "SGLang 0.5.21 control baseline decode_bench.py",
+      "drafter": "Control (Baseline without kern2 MTP optimizations)",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c1_single_stream": {
+          "throughput_tok_s": 259.4,
+          "speedup": 1.0,
+          "verify_steps_s": 111.1,
+          "notes": "October 10 installed control on same workstation. KLD vs BF16: 0.0111."
+        }
+      },
+      "crossover_concurrency": null,
+      "notes": "Installed control baseline before kern2 paired GDN replay and draft A16 experts."
     }
   ],
   "batch_invariance_verification": {

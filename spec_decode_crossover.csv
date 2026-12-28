@@ -1,0 +1,9 @@
+hardware,model,workload,drafter,k,c1_tok_s,c1_speedup,c8_tok_s,c8_speedup,c32_tok_s,c32_speedup,c128_tok_s,c128_speedup,crossover_load
+A100-SXM4-40GB,Qwen3-8B-BF16,MT-Bench,none,0,76.0,1.00,554.0,1.00,1891.0,1.00,4722.0,1.00,baseline
+A100-SXM4-40GB,Qwen3-8B-BF16,MT-Bench,ngram,3,91.0,1.19,602.0,1.09,1782.0,0.94,2593.0,0.55,18
+A100-SXM4-40GB,Qwen3-8B-BF16,MT-Bench,draft_0.6B,3,47.0,0.62,325.0,0.59,1174.0,0.62,3245.0,0.69,never_pays
+A100-SXM4-40GB,Qwen3-8B-BF16,MT-Bench,eagle3,3,154.0,2.03,1027.0,1.86,3007.0,1.59,4424.0,0.94,112
+A100-SXM4-40GB,Qwen3-8B-BF16,MT-Bench,eagle3,1,123.0,1.62,-,-,-,-,5011.0,1.06,>128
+A100-SXM4-40GB,Qwen3-8B-FP8,MT-Bench,eagle3,3,221.0,1.88,1414.0,1.72,2862.0,1.10,3626.0,0.79,50
+DGX-Spark-SM121,Qwen3.8-27B-FP8,Edit-Heavy,DSpark,7,46.8,5.94,208.7,4.22,-,-,-,-,>8
+DGX-Spark-SM121,Qwen3.8-27B-FP8,Edit-Heavy,DSpark,14,58.5,7.42,119.7,2.42,-,-,-,-,5

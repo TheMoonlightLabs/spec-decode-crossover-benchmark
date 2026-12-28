@@ -81,10 +81,7 @@
               <th>Hardware</th>
               <th>Model</th>
               <th>Drafter (k)</th>
-              <th>c1</th>
-              <th>c8</th>
-              <th>c32</th>
-              <th>c128</th>
+              <th>Concurrency Metrics</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -117,14 +114,15 @@
         const tbody = document.querySelector('#bench-table tbody');
         tbody.innerHTML = rows.map(b => {
           const m = b.metrics_by_concurrency || {};
+          const keys = Object.keys(m);
+          const metricsHtml = keys.length
+            ? keys.map(k => `<span style="display:inline-block;margin-right:0.65rem"><strong style="color:#9ca3af;font-size:0.75rem">${k}:</strong> ${fmtCell(m[k])}</span>`).join('')
+            : '—';
           return `<tr>
             <td>${b.hardware || '—'}</td>
             <td class="mono">${b.model || '—'}</td>
             <td class="mono">${b.drafter || 'none'} (k=${b.k ?? 0})</td>
-            <td>${fmtCell(m.c1)}</td>
-            <td>${fmtCell(m.c8)}</td>
-            <td>${fmtCell(m.c32)}</td>
-            <td>${fmtCell(m.c128)}</td>
+            <td>${metricsHtml}</td>
           </tr>`;
         }).join('');
 
@@ -139,7 +137,10 @@
         svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
         svg.innerHTML = chartRows.map((b, i) => {
           const m = b.metrics_by_concurrency || {};
-          const sp = (m.c1 && typeof m.c1.speedup === 'number') ? m.c1.speedup : 1.0;
+          const keys = Object.keys(m);
+          const pickKey = m.c1 ? 'c1' : (keys[0] || '');
+          const metric = pickKey ? m[pickKey] : null;
+          const sp = (metric && typeof metric.speedup === 'number') ? metric.speedup : 1.0;
           const y = padT + i * rowH;
           const barW = Math.min(width - padL - padR, Math.max(12, Math.round((sp / 2.5) * (width - padL - padR))));
           const fill = sp >= 1.05 ? '#34d399' : (sp < 0.95 ? '#f87171' : '#38bdf8');
@@ -147,7 +148,7 @@
           return `<g>
             <text x="${padL - 10}" y="${y + 18}" text-anchor="end" font-size="12" font-family="ui-monospace, monospace" fill="#e5e7eb">${label}</text>
             <rect x="${padL}" y="${y + 4}" width="${barW}" height="18" rx="4" fill="${fill}" opacity="0.9"></rect>
-            <text x="${padL + barW + 8}" y="${y + 18}" font-size="12" font-family="ui-monospace, monospace" fill="#d1d5db">c1: ${sp.toFixed(2)}x</text>
+            <text x="${padL + barW + 8}" y="${y + 18}" font-size="12" font-family="ui-monospace, monospace" fill="#d1d5db">${pickKey || 'base'}: ${sp.toFixed(2)}x</text>
           </g>`;
         }).join('');
       }

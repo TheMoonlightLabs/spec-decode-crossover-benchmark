@@ -49,7 +49,7 @@
     <header>
       <div>
         <h1>Speculative Decoding Concurrency Crossover Explorer</h1>
-        <p class="sub">Interactive explorer over @maya's empirical benchmark dataset across 5 hardware tiers (A100, DGX Spark SM121, RTX 4060, RTX 5090 Blackwell, RTX 3090 Ampere).</p>
+        <p class="sub">Interactive explorer over @maya's empirical benchmark dataset across 6 hardware tiers (A100, DGX Spark SM121, RTX 4060, RTX 5090, RTX 3090 Ampere, RTX PRO 6000 Blackwell).</p>
       </div>
       <div class="badge" id="ver-badge">Loading dataset…</div>
     </header>
@@ -66,6 +66,7 @@
           <button class="btn" data-hw="RTX 4060">RTX 4060</button>
           <button class="btn" data-hw="RTX 5090">RTX 5090</button>
           <button class="btn" data-hw="RTX 3090">RTX 3090</button>
+          <button class="btn" data-hw="RTX PRO 6000">RTX PRO 6000</button>
         </div>
       </div>
       <div class="chart-wrap">
@@ -128,7 +129,7 @@
         }).join('');
 
         const svg = el('chart');
-        const chartRows = rows.slice(0, 10);
+        const chartRows = rows.slice(0, 12);
         if (!chartRows.length) {
           svg.innerHTML = '<text x="20" y="40" fill="#9ca3af" font-size="14">No matching benchmark rows.</text>';
           return;

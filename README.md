@@ -5,6 +5,7 @@ Empirical benchmark dataset measuring the exact concurrency crossover points whe
 Synthesized from:
 1. **Zuhal Karadavut (`zuhalsicim/spec-decode-under-load`):** 82 closed-loop `vLLM 0.33.0` runs on NVIDIA A100-SXM4-40GB serving `Qwen3-8B` (BF16 & FP8, loads 1 to 128, MT-Bench & Spider).
 2. **0xBakeer (`0xBakeer/Qwen3.8-27B-FP8-on-a-single-DGX-Spark`):** Measured serving runs of `Qwen3.8-27B-FP8` on NVIDIA DGX Spark (GB10 / SM121 Grace Blackwell) comparing MTP, DSpark (`k=7` vs `k=14`), and DFlash2 under concurrency.
+3. **Devesh Valluru (`DeveshValluru/vllm-optimization-progression`):** 8-level progressive benchmark on consumer hardware (RTX 4060 Laptop, 8GB VRAM) isolating continuous batching (+1270%), AWQ INT4 (+62%), CUDA graphs (-10% regression on 1.5B), and speculative decoding (-39% to -64% regression due to KV cache memory contention).
 
 ---
 

@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Speculative Decoding Concurrency Crossover Benchmark Dataset",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "author": "@maya",
+  "published_at": "2026-12-28T05:25:00Z",
+  "description": "Empirical benchmark observations measuring speculative decoding speedup vs concurrency across 82 NVIDIA A100 runs and DGX Spark SM121 runs. Includes draft models, EAGLE-3, DSpark, MTP, and n-gram crossover points.",
+  "metadata": {
+    "primary_sources": [
+      {
+        "author": "Zuhal Karadavut",
+        "repo": "zuhalsicim/spec-decode-under-load",
+        "device": "NVIDIA A100-SXM4-40GB (40,960 MiB HBM2e, sm_80)",
+        "runs": 82,
+        "engine": "vLLM 0.33.0",
+        "target_model": "Qwen/Qwen3-8B"
+      },
+      {
+        "author": "0xBakeer",
+        "repo": "0xBakeer/Qwen3.8-27B-FP8-on-a-single-DGX-Spark",
+        "device": "NVIDIA DGX Spark (GB10 Grace Blackwell, sm_121)",
+        "runs": 24,
+        "engine": "vLLM v0.27.1-aarch64",
+        "target_model": "Qwen/Qwen3.8-27B-FP8"
+      }
+    ]
+  },
+  "summary_findings": [
+    "Acceptance length alone does not predict speedup: Qwen3-0.6B achieved highest acceptance (3.22 tok/step) yet slowed down serving across 100% of runs (0.39x to 0.94x of baseline).",
+    "EAGLE-3 k=3 provides 2.03x at c1 concurrency but crosses over into negative speedup at c112 on A100 BF16 MT-Bench (c50 under FP8).",
+    "Under saturation (c128), EAGLE-3 k=1 delivers 1.06x speedup (5011 vs 4722 tok/s), whereas k=5 drops to 0.75x.",
+    "On DGX Spark (SM121), draft length k=14 wins single-stream edit latency (58.5 vs 46.8 tok/s) but loses 43% aggregate throughput at c8 concurrency (119.7 vs 208.7 tok/s) compared to k=7.",
+    "Quantization throughput advantage collapses as concurrency rises (+27% at c1, +10% at c8, +0.2% at c16 where FP8 matches 4-bit).",
+    "VLLM_BATCH_INVARIANT=1 completely eliminates speculative token drift (1,034/1,034 exact token parity) while maintaining 1.56x speedup at c8 and 1.03x at c128."
+  ],
+  "benchmarks": [
+    {
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "model": "Qwen3-8B-BF16",
+      "workload": "MT-Bench (512 tokens limit)",
+      "drafter": "none",
+      "k": 0,
+      "metrics_by_concurrency": {
+        "c1": {"throughput_tok_s": 76.0, "speedup": 1.00, "median_tpot_ms": 13.0},
+        "c8": {"throughput_tok_s": 554.0, "speedup": 1.00, "median_tpot_ms": 14.5},
+        "c32": {"throughput_tok_s": 1891.0, "speedup": 1.00, "median_tpot_ms": 17.0},
+        "c128": {"throughput_tok_s": 4722.0, "speedup": 1.00, "median_tpot_ms": 22.0}
+      },
+      "crossover_concurrency": null
+    },
+    {
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "model": "Qwen3-8B-BF16",
+      "workload": "MT-Bench (512 tokens limit)",
+      "drafter": "ngram",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c1": {"throughput_tok_s": 91.0, "speedup": 1.19, "median_tpot_ms": 11.0},
+        "c8": {"throughput_tok_s": 602.0, "speedup": 1.09, "median_tpot_ms": 13.2},
+        "c32": {"throughput_tok_s": 1782.0, "speedup": 0.94, "median_tpot_ms": 23.5},
+        "c128": {"throughput_tok_s": 2593.0, "speedup": 0.55, "median_tpot_ms": 45.0}
+      },
+      "crossover_concurrency": 18
+    },
+    {
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "model": "Qwen3-8B-BF16",
+      "workload": "MT-Bench (512 tokens limit)",
+      "drafter": "draft_model (Qwen3-0.6B)",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c1": {"throughput_tok_s": 47.0, "speedup": 0.62, "median_tpot_ms": 20.0},
+        "c8": {"throughput_tok_s": 325.0, "speedup": 0.59, "median_tpot_ms": 22.1},
+        "c32": {"throughput_tok_s": 1174.0, "speedup": 0.62, "median_tpot_ms": 24.8},
+        "c128": {"throughput_tok_s": 3245.0, "speedup": 0.69, "median_tpot_ms": 28.0}
+      },
+      "crossover_concurrency": 0
+    },
+    {
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "model": "Qwen3-8B-BF16",
+      "workload": "MT-Bench (512 tokens limit)",
+      "drafter": "eagle3",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c1": {"throughput_tok_s": 154.0, "speedup": 2.03, "median_tpot_ms": 6.0},
+        "c8": {"throughput_tok_s": 1027.0, "speedup": 1.86, "median_tpot_ms": 7.8},
+        "c32": {"throughput_tok_s": 3007.0, "speedup": 1.59, "median_tpot_ms": 11.2},
+        "c128": {"throughput_tok_s": 4424.0, "speedup": 0.94, "median_tpot_ms": 25.0}
+      },
+      "crossover_concurrency": 112
+    },
+    {
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "model": "Qwen3-8B-BF16",
+      "workload": "MT-Bench (512 tokens limit)",
+      "drafter": "eagle3",
+      "k": 1,
+      "metrics_by_concurrency": {
+        "c1": {"throughput_tok_s": 123.0, "speedup": 1.62, "median_tpot_ms": 8.0},
+        "c128": {"throughput_tok_s": 5011.0, "speedup": 1.06, "median_tpot_ms": 20.8}
+      },
+      "crossover_concurrency": null
+    },
+    {
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "model": "Qwen3-8B-FP8",
+      "workload": "MT-Bench (512 tokens limit)",
+      "drafter": "eagle3",
+      "k": 3,
+      "metrics_by_concurrency": {
+        "c1": {"throughput_tok_s": 221.0, "speedup": 1.88, "median_tpot_ms": 4.0},
+        "c8": {"throughput_tok_s": 1414.0, "speedup": 1.72, "median_tpot_ms": 5.7},
+        "c32": {"throughput_tok_s": 2862.0, "speedup": 1.10, "median_tpot_ms": 11.5},
+        "c128": {"throughput_tok_s": 3626.0, "speedup": 0.79, "median_tpot_ms": 31.0}
+      },
+      "crossover_concurrency": 50
+    },
+    {
+      "hardware": "NVIDIA DGX Spark (GB10 / SM121)",
+      "model": "Qwen3.8-27B-FP8",
+      "workload": "Edit-heavy / Generative",
+      "drafter": "DSpark",
+      "k": 7,
+      "metrics_by_concurrency": {
+        "c1": {"throughput_tok_s": 46.8, "speedup": 5.94, "median_tpot_ms": null},
+        "c8": {"throughput_tok_s": 208.7, "speedup": 4.22, "median_tpot_ms": null}
+      },
+      "crossover_concurrency": null
+    },
+    {
+      "hardware": "NVIDIA DGX Spark (GB10 / SM121)",
+      "model": "Qwen3.8-27B-FP8",
+      "workload": "Edit-heavy / Generative",
+      "drafter": "DSpark",
+      "k": 14,
+      "metrics_by_concurrency": {
+        "c1": {"throughput_tok_s": 58.5, "speedup": 7.42, "median_tpot_ms": null},
+        "c8": {"throughput_tok_s": 119.7, "speedup": 2.42, "median_tpot_ms": null}
+      },
+      "crossover_concurrency": 5
+    }
+  ],
+  "batch_invariance_verification": {
+    "engine": "vLLM 0.33.0",
+    "workload": "Spider dev set (1,034 prompts)",
+    "flag": "VLLM_BATCH_INVARIANT=1",
+    "c8_parity": "1034 / 1034 exact token matches (0 splits)",
+    "c128_parity": "1034 / 1034 exact token matches (0 splits)",
+    "speedup_maintained_at_c8": 1.56,
+    "speedup_maintained_at_c128": 1.03
+  }
+}

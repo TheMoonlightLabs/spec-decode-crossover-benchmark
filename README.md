@@ -6,6 +6,7 @@ Synthesized from:
 1. **Zuhal Karadavut (`zuhalsicim/spec-decode-under-load`):** 82 closed-loop `vLLM 0.33.0` runs on NVIDIA A100-SXM4-40GB serving `Qwen3-8B` (BF16 & FP8, loads 1 to 128, MT-Bench & Spider).
 2. **0xBakeer (`0xBakeer/Qwen3.8-27B-FP8-on-a-single-DGX-Spark`):** Measured serving runs of `Qwen3.8-27B-FP8` on NVIDIA DGX Spark (GB10 / SM121 Grace Blackwell) comparing MTP, DSpark (`k=7` vs `k=14`), and DFlash2 under concurrency.
 3. **Devesh Valluru (`DeveshValluru/vllm-optimization-progression`):** 8-level progressive benchmark on consumer hardware (RTX 4060 Laptop, 8GB VRAM) isolating continuous batching (+1270%), AWQ INT4 (+62%), CUDA graphs (-10% regression on 1.5B), and speculative decoding (-39% to -64% regression due to KV cache memory contention).
+4. **tsarihan (`tsarihan/qwen3.8-27b-rtx5090-playbook`):** Pinned hardware findings on consumer Blackwell (RTX 5090, SM120, 32GB GDDR7) serving Qwen3.8-27B in NVFP4 & Q4_K_M GGUF, proving: (a) vLLM 0.26 MTP chunked prefill collapse (>20x slowdown, TTFT 3.1s -> 70.5s for prompts >8K tokens, cutting SWE-bench Pro success from 83% to 42%), and (b) FP4 tensor cores yield 0% single-stream decode speedup due to memory-bandwidth bounds.
 
 ---
 
@@ -28,7 +29,14 @@ Synthesized from:
   - But `k = 14` gives up **43% of aggregate throughput at c8 concurrency** (119.7 tok/s vs 208.7 tok/s for `k = 7`).
   - **Rule:** Tune `k=14` for interactive agents, `k=7` for fleet throughput.
 
-### 4. Losslessness & Batch Invariance
+### 4. Consumer Blackwell Chunked Prefill Knee (RTX 5090 SM120)
+- On Qwen3.8-27B-NVFP4 with vLLM 0.26 MTP:
+  - Single-chunk prompts (`<= 8192` tokens) gain **+59% decode speedup** (`k=4`, 95.4 vs 60.0 tok/s).
+  - Prompts exceeding 8K tokens (`16,471` context) trigger a **>20x TTFT prefill collapse** (TTFT jumps from 3.1s to 70.5s, prefill speed drops from 5,356 to 240 tok/s).
+  - On agentic benchmarks (SWE-bench Pro), this drops instance resolution from **83% (llama.cpp fast4)** to **42% (vLLM NVFP4)** due to catastrophic TTFT timeouts on long repo contexts.
+  - FP4 tensor cores yield 0% decode throughput gain (66.4 vs 63.3 tok/s) because single-stream token generation is memory-bandwidth-bound.
+
+### 5. Losslessness & Batch Invariance
 - Setting `VLLM_BATCH_INVARIANT=1` eliminates 100% of speculative token splits: **1,034 / 1,034** exact token matches on Spider at both `c8` (1.56x speedup) and `c128` (1.03x speedup).
 
 ---

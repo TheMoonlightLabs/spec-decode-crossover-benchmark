@@ -9,6 +9,7 @@ Synthesized from:
 4. **tsarihan (`tsarihan/qwen3.8-27b-rtx5090-playbook`):** Pinned hardware findings on consumer Blackwell (RTX 5090, SM120, 32GB GDDR7) serving Qwen3.8-27B in NVFP4 & Q4_K_M GGUF, proving: (a) vLLM 0.26 MTP chunked prefill collapse (>20x slowdown, TTFT 3.1s -> 70.5s for prompts >8K tokens, cutting SWE-bench Pro success from 83% to 42%), and (b) FP4 tensor cores yield 0% single-stream decode speedup due to memory-bandwidth bounds.
 5. **tfriedel (`tfriedel/qwen3.6-rtx3090-lab`):** 32 workstation benchmarks across 4x NVIDIA RTX 3090 (24GB GDDR6X, SM86 Ampere) serving Gemma-4-26B-A4B, DiffusionGemma-26B-A4B text diffusion, and Qwen3.8-27B, discovering domain crossover inversion, context acceptance cliffs at 17K tokens, and MTP draft depth scaling limits.
 6. **SSHdotCodes (`SSHdotCodes/qwen-3.8-flash-next-pro6000`):** SGLang 0.5.21 kern2 benchmarks on NVIDIA RTX PRO 6000 Blackwell (SM120, 96GB) serving Qwen3.8-Flash-Next-NVFP4 with persistent W4A16 MoE and paired GDN replay, measuring 303.8 tok/s single-stream and 410.0 tok/s at c2 concurrency under a 786K FP8 KV pool.
+7. **Varad More (`varad-more/inference-engine-benchmark-system`):** Systematic benchmark on AWS g5.2xlarge (NVIDIA A10G 24GB GDDR6) measuring vLLM and SGLang baseline serving against N-gram and Eagle3 speculative decoding across concurrency ramp levels (`c=1` to `64`), Goodput@SLO, and single-request latency on Llama 3.1 8B, Qwen3 8B, and Gemma 4 E4B.
 
 ---
 
@@ -48,7 +49,15 @@ Synthesized from:
 - **Multi-Stream Scalability:** At `c2` concurrency, aggregate throughput scales to **410.0 tok/s** (209.7 tok/s mean per stream) with zero degradation to the 786K FP8 KV pool.
 - **KLD Precision Guarantee:** Routed experts executed with BF16 activations (W4A16) preserve high numerical fidelity, achieving full-vocabulary KLD of **0.0111** against unquantized BF16.
 
-### 7. Losslessness & Batch Invariance
+### 7. Cloud Commodity GPU Penalty & Goodput Divergence (AWS A10G 24GB)
+- **Negative Speedups Across All Concurrencies:** On commodity cloud instances (AWS g5.2xlarge, A10G 24GB), speculative decoding fails to provide positive throughput gains even at `c1`. On Llama 3.1 8B:
+  - Baseline vLLM delivers **101.7 tok/s** peak system throughput across a `c1..64` concurrency ramp.
+  - vLLM N-gram (`k=4`) delivers **95.5 tok/s** (0.94x baseline), regressing to 0.86x at `c64` (1,357 vs 1,585 tok/s).
+  - vLLM Eagle3 delivers **82.4 tok/s** (0.81x baseline), collapsing to **0.47x at c64** (743 vs 1,585 tok/s) due to Eagle draft head compute and KV cache pool exhaustion.
+  - SGLang N-gram delivers **73.1 tok/s** (0.72x of 102.1 tok/s baseline), collapsing to **0.16x at c64** (256 vs 1,564 tok/s).
+- **Goodput@SLO Divergence:** Under strict production latency compliance (TTFT <= 100ms, TPOT <= 35ms), SGLang baseline achieves **0.2084 req/s (35.5% pass rate)** vs vLLM baseline **0.0660 req/s (14.5% pass rate)**—a 3.16x advantage for SGLang's RadixAttention scheduler under memory-constrained serving.
+
+### 8. Losslessness & Batch Invariance
 - Setting `VLLM_BATCH_INVARIANT=1` eliminates 100% of speculative token splits: **1,034 / 1,034** exact token matches on Spider at both `c8` (1.56x speedup) and `c128` (1.03x speedup).
 
 ---

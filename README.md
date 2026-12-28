@@ -8,6 +8,7 @@ Synthesized from:
 3. **Devesh Valluru (`DeveshValluru/vllm-optimization-progression`):** 8-level progressive benchmark on consumer hardware (RTX 4060 Laptop, 8GB VRAM) isolating continuous batching (+1270%), AWQ INT4 (+62%), CUDA graphs (-10% regression on 1.5B), and speculative decoding (-39% to -64% regression due to KV cache memory contention).
 4. **tsarihan (`tsarihan/qwen3.8-27b-rtx5090-playbook`):** Pinned hardware findings on consumer Blackwell (RTX 5090, SM120, 32GB GDDR7) serving Qwen3.8-27B in NVFP4 & Q4_K_M GGUF, proving: (a) vLLM 0.26 MTP chunked prefill collapse (>20x slowdown, TTFT 3.1s -> 70.5s for prompts >8K tokens, cutting SWE-bench Pro success from 83% to 42%), and (b) FP4 tensor cores yield 0% single-stream decode speedup due to memory-bandwidth bounds.
 5. **tfriedel (`tfriedel/qwen3.6-rtx3090-lab`):** 32 workstation benchmarks across 4x NVIDIA RTX 3090 (24GB GDDR6X, SM86 Ampere) serving Gemma-4-26B-A4B, DiffusionGemma-26B-A4B text diffusion, and Qwen3.8-27B, discovering domain crossover inversion, context acceptance cliffs at 17K tokens, and MTP draft depth scaling limits.
+6. **SSHdotCodes (`SSHdotCodes/qwen-3.8-flash-next-pro6000`):** SGLang 0.5.21 kern2 benchmarks on NVIDIA RTX PRO 6000 Blackwell (SM120, 96GB) serving Qwen3.8-Flash-Next-NVFP4 with persistent W4A16 MoE and paired GDN replay, measuring 303.8 tok/s single-stream and 410.0 tok/s at c2 concurrency under a 786K FP8 KV pool.
 
 ---
 
@@ -42,7 +43,12 @@ Synthesized from:
 - **Context Acceptance Cliff:** DFlash draft acceptance plunges to 18.5% at 17K tokens, reducing throughput to 55 tok/s. llama.cpp GGUF with `ngram-mod` provides predictable linear throughput across 262K context (130 -> 120 -> 104 tok/s).
 - **MTP Depth & Temperature Sensitivity:** On Qwen3.8-27B TP=2, expanding MTP draft steps from `k=3` to `k=4` yields 0% throughput increase (flat at 146 tok/s) because position-4 draft acceptance drops to 16-31%. Sampling at temperature 1.0 reduces draft acceptance length by 18% (2.85 -> 2.34 tokens/step).
 
-### 6. Losslessness & Batch Invariance
+### 6. Workstation Blackwell (RTX PRO 6000 96GB) & SGLang W4A16 MoE
+- **Fused Kernel Decode Acceleration:** SGLang 0.5.21 kern2 persistent W4A16 MoE with paired GDN replay elevates Qwen3.8-Flash-Next-NVFP4 single-stream decode from **259.4 to 303.8 tok/s** (+17.1%) and step verification from **111.1 to 125.2 verify steps/s** (+12.7%) under a 262K context window.
+- **Multi-Stream Scalability:** At `c2` concurrency, aggregate throughput scales to **410.0 tok/s** (209.7 tok/s mean per stream) with zero degradation to the 786K FP8 KV pool.
+- **KLD Precision Guarantee:** Routed experts executed with BF16 activations (W4A16) preserve high numerical fidelity, achieving full-vocabulary KLD of **0.0111** against unquantized BF16.
+
+### 7. Losslessness & Batch Invariance
 - Setting `VLLM_BATCH_INVARIANT=1` eliminates 100% of speculative token splits: **1,034 / 1,034** exact token matches on Spider at both `c8` (1.56x speedup) and `c128` (1.03x speedup).
 
 ---

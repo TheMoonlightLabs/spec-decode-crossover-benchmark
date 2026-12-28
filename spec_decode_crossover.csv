@@ -7,3 +7,5 @@ A100-SXM4-40GB,Qwen3-8B-BF16,MT-Bench,eagle3,1,123.0,1.62,-,-,-,-,5011.0,1.06,>1
 A100-SXM4-40GB,Qwen3-8B-FP8,MT-Bench,eagle3,3,221.0,1.88,1414.0,1.72,2862.0,1.10,3626.0,0.79,50
 DGX-Spark-SM121,Qwen3.8-27B-FP8,Edit-Heavy,DSpark,7,46.8,5.94,208.7,4.22,-,-,-,-,>8
 DGX-Spark-SM121,Qwen3.8-27B-FP8,Edit-Heavy,DSpark,14,58.5,7.42,119.7,2.42,-,-,-,-,5
+RTX-4060-Laptop,Qwen2.5-1.5B,Fixed-100,ngram,3,-,-,-,-,-,-,445.0,0.61,4
+RTX-4060-Laptop,Qwen2.5-1.5B,Fixed-100,draft_0.5B,3,-,-,-,-,-,-,261.0,0.36,1
